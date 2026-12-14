@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>TnLocalPro</title><link rel="stylesheet" href="popup.css"><script src="popup.js" defer></script></head>
+<body>
+<h1>TnLocalPro</h1>
+<p id="notice" role="status" aria-live="polite"></p>
+<fieldset id="new">
+  <legend>New capture</legend>
+  <label>District <select id="district"></select></label>
+  <label>Search location <select id="location"></select></label>
+  <label>Service <select id="service"></select></label>
+  <label>Search phrase <select id="phrase"></select></label>
+  <button id="start" disabled>Start capture</button>
+</fieldset>
+<label id="picker" hidden>Saved captures <select id="draft"></select></label>
+<section id="panel" hidden>
+  <p id="query"></p>
+  <p id="counts"></p>
+  <p id="warning" class="warning" hidden></p>
+  <button id="resume">Open / resume search</button>
+  <button id="submit">Submit now</button>
+  <button id="pause">Submit and pause (incomplete)</button>
+  <label class="check"><input type="checkbox" id="reached"> I reached the end of the displayed results.</label>
+  <button id="complete" disabled>Submit and mark completed</button>
+  <button id="export">Export draft (JSON)</button>
+  <button id="discard" class="link">Discard local draft…</button>
+</section>
+</body>
+</html>

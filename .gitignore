@@ -1,0 +1,14 @@
+data/
+logs/
+exports/
+.env
+**/.env
+*.db
+*.db-shm
+*.db-wal
+*_secret
+__pycache__/
+*.pyc
+.pytest_cache/
+node_modules/
+samples/

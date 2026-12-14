@@ -1,0 +1,33 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+@layer base { body { @apply bg-slate-100 text-slate-900 antialiased; } :focus-visible { @apply outline outline-2 outline-offset-2 outline-teal-500; } }
+@layer components {
+  .wrap { @apply mx-auto w-full max-w-7xl px-4; }
+  .h1 { @apply text-2xl font-bold; }
+  .h2 { @apply mb-3 mt-6 text-lg font-bold; }
+  .h3 { @apply mb-3 font-bold; }
+  .card { @apply rounded-xl border border-slate-200 bg-white shadow-sm; }
+  .stat { @apply flex flex-col p-4 hover:border-teal-500; }
+  .stat strong { @apply text-3xl; }
+  .label { @apply mb-1 block text-sm font-medium; }
+  .field { @apply block w-full rounded-lg border border-slate-300 bg-white px-3 py-2; }
+  .check { @apply flex items-start gap-2 text-sm; }
+  .check input { @apply mt-1; }
+  .btn { @apply inline-flex items-center justify-center rounded-lg bg-teal-700 px-4 py-2 font-semibold text-white hover:bg-teal-800; }
+  .btn-secondary { @apply inline-flex items-center justify-center rounded-lg border border-slate-300 bg-white px-4 py-2 font-semibold hover:bg-slate-50; }
+  .link { @apply text-teal-700 underline underline-offset-2; }
+  .muted { @apply text-sm text-slate-500; }
+  .table { @apply w-full text-left text-sm; }
+  .table th { @apply border-b border-slate-200 px-3 py-2 font-semibold text-slate-600; }
+  .table td { @apply border-b border-slate-100 px-3 py-2 align-top; }
+  .badge { @apply inline-block whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold; }
+  .badge-new { @apply bg-sky-100 text-sky-800; }
+  .badge-mid { @apply bg-amber-100 text-amber-800; }
+  .badge-good { @apply bg-emerald-100 text-emerald-800; }
+  .badge-bad { @apply bg-red-100 text-red-800; }
+  .badge-off { @apply bg-slate-200 text-slate-700; }
+  .notice-ok { @apply rounded-lg border border-teal-200 bg-teal-50 p-3 text-teal-900; }
+  .notice-error { @apply rounded-lg border border-red-200 bg-red-50 p-3 text-red-800; }
+  .notice-warn { @apply rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900; }
+}

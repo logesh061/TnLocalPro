@@ -1,0 +1,8 @@
+{% macro faq(items, t) %}
+<div class="space-y-3">
+  {% for key in items %}
+  <details class="card group p-4"><summary class="cursor-pointer font-semibold">{{ t(key ~ '.q') }}</summary>
+    <p class="mt-2 text-slate-600">{{ t(key ~ '.a') }}</p></details>
+  {% endfor %}
+</div>
+{% endmacro %}

@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="{{ lang }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0f766e">
+  <title>{% block title %}{{ t('tagline') }}{% endblock %} | {{ settings.brand_name }}</title>
+  <meta name="description" content="{{ t('home.sub') }}">
+  <link rel="icon" href="{{ url_for('static', filename='images/favicon.svg') }}" type="image/svg+xml">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/site.css') }}">
+  <script src="{{ url_for('static', filename='js/site.js') }}" defer></script>
+</head>
+<body>
+  <a href="#main" class="skip">{{ t('skip') }}</a>
+  {% if settings.development %}<p class="dev-banner">DEVELOPMENT ONLY: no SMS is sent and no real enquiries should be entered.</p>{% endif %}
+  <header class="border-b border-slate-200 bg-white">
+    <div class="wrap flex flex-wrap items-center justify-between gap-3 py-3">
+      <a href="{{ url_for('pages.home') }}" class="brand">{{ settings.brand_name }}</a>
+      <form method="post" action="{{ url_for('pages.language') }}" class="order-2 sm:order-3" data-language aria-label="{{ t('nav.language') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="next" value="{{ '/enquiry/verify' if request.path.startswith('/enquiry/otp') else request.path }}">
+        {% if request.args.get('service') %}<input type="hidden" name="service" value="{{ request.args.get('service') }}">{% endif %}
+        <button name="lang" value="en" class="lang" lang="en" aria-pressed="{{ 'true' if lang == 'en' else 'false' }}">English</button>
+        <button name="lang" value="ta" class="lang" lang="ta" aria-pressed="{{ 'true' if lang == 'ta' else 'false' }}">தமிழ்</button>
+      </form>
+      <nav class="order-3 flex w-full flex-wrap gap-x-5 gap-y-1 text-sm font-medium text-slate-600 sm:order-2 sm:w-auto">
+        <a class="nav" href="{{ url_for('pages.landing', service='painting') }}">{{ t('nav.painting') }}</a>
+        <a class="nav" href="{{ url_for('pages.landing', service='plumbing') }}">{{ t('nav.plumbing') }}</a>
+        <a class="nav" href="{{ url_for('pages.home') }}#faq">{{ t('nav.faq') }}</a>
+        <a class="nav" href="{{ url_for('pages.home') }}#contact">{{ t('nav.contact') }}</a>
+      </nav>
+    </div>
+  </header>
+  <main id="main">{% block content %}{% endblock %}</main>
+  <footer class="mt-16 border-t border-slate-200 bg-white py-8 text-sm text-slate-600">
+    <div class="wrap flex flex-wrap justify-between gap-4">
+      <p>{{ settings.brand_name }} · {{ t('footer.note') }}</p>
+      <p class="flex gap-4">
+        <a class="link" href="{{ url_for('pages.legal', page='privacy') }}">{{ t('consent.privacy') }}</a>
+        <a class="link" href="{{ url_for('pages.legal', page='terms') }}">{{ t('consent.terms') }}</a>
+      </p>
+    </div>
+  </footer>
+</body>
+</html>

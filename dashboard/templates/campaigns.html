@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/campaigns.js') }}" defer></script>{% endblock %}
+{% block title %}Campaigns{% endblock %}
+{% block subtitle %}"Total collected" counts a business once per capture; "unique" counts it once. A location is where a search was run, not where each business is.{% endblock %}
+{% block content %}
+<div id="overall" class="grid grid-cols-2 gap-4 lg:grid-cols-4"></div>
+<div id="campaigns" class="grid gap-5 xl:grid-cols-2"></div>
+{% endblock %}

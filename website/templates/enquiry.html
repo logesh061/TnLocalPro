@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+{% block title %}{{ t('form.title') }}{% endblock %}
+{% macro problem(name) %}{% if errors.get(name) %}<p class="error" id="{{ name }}-error">{{ t(errors[name]) }}</p>{% endif %}{% endmacro %}
+{% macro attrs(name) %}id="{{ name }}" name="{{ name }}" {% if errors.get(name) %}aria-invalid="true" aria-describedby="{{ name }}-error"{% endif %}{% endmacro %}
+{% block content %}
+<div class="wrap max-w-2xl py-8">
+  <h1 class="text-2xl font-extrabold sm:text-3xl">{{ t('form.title') }}</h1>
+  <p class="mt-2 text-slate-600">{{ t('form.intro') }}</p>
+  {% if errors %}
+  <div class="notice-error mt-5" role="alert">
+    <p>{{ t(errors['form']) if errors.get('form') else t('error.summary') }}</p>
+    <p>{{ t('error.reselect_images') }}</p>
+  </div>
+  {% endif %}
+  <form method="post" action="{{ url_for('enquiry.save') }}" enctype="multipart/form-data" class="mt-6 space-y-6" data-enquiry data-busy="{{ t('form.sending') }}" data-count-error="{{ t('error.image_count') }}" data-size-error="{{ t('error.image_size') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="form_token" value="{{ form_token }}">
+
+    <fieldset class="card space-y-4 p-5"><legend class="legend">{{ t('form.you') }}</legend>
+      <div><label class="label" for="full_name">{{ t('field.full_name') }}</label>
+        <input class="field" {{ attrs('full_name') }} value="{{ values.get('full_name', '') }}" maxlength="80" autocomplete="name" required>{{ problem('full_name') }}</div>
+      <div><label class="label" for="mobile_number">{{ t('field.mobile_number') }}</label>
+        <input class="field" {{ attrs('mobile_number') }} value="{{ values.get('mobile_number', '') }}" type="tel" inputmode="tel" maxlength="20" autocomplete="tel" required>
+        <p class="hint">{{ t('field.mobile_hint') }}</p>{{ problem('mobile_number') }}</div>
+    </fieldset>
+
+    <fieldset class="card space-y-4 p-5"><legend class="legend">{{ t('form.where') }}</legend>
+      <div><label class="label" for="district">{{ t('field.district') }}</label>
+        <select class="field" {{ attrs('district') }} required>
+          <option value="">{{ t('field.choose') }}</option>
+          {% for name in catalog.districts %}<option value="{{ name }}" {{ 'selected' if values.get('district') == name }}>{{ t('district.' ~ name) }}</option>{% endfor %}
+        </select>{{ problem('district') }}</div>
+      <div><label class="label" for="location">{{ t('field.location') }}</label>
+        <select class="field" {{ attrs('location') }} data-filter="district" required>
+          <option value="">{{ t('field.choose') }}</option>
+          <option value="{{ other }}" {{ 'selected' if values.get('location') == other }}>{{ t('field.other') }}</option>
+          {% for district, names in catalog.districts.items() %}
+          <optgroup label="{{ t('district.' ~ district) }}" data-group="{{ district }}">
+            {% for name in names %}<option value="{{ name }}" {{ 'selected' if values.get('location') == name and values.get('district') == district }}>{{ name }}</option>{% endfor %}
+          </optgroup>
+          {% endfor %}
+        </select>
+        <p class="hint">{{ t('field.location_hint') }}</p>{{ problem('location') }}</div>
+      <div data-other="{{ other }}"><label class="label" for="location_other">{{ t('field.location_other') }}</label>
+        <input class="field" {{ attrs('location_other') }} value="{{ values.get('location_other', '') }}" maxlength="120">{{ problem('location_other') }}</div>
+      <div><label class="label" for="area">{{ t('field.area') }}</label>
+        <input class="field" {{ attrs('area') }} value="{{ values.get('area', '') }}" maxlength="120" autocomplete="address-line1" required>{{ problem('area') }}</div>
+      <div><label class="label" for="pincode">{{ t('field.pincode') }}</label>
+        <input class="field" {{ attrs('pincode') }} value="{{ values.get('pincode', '') }}" inputmode="numeric" pattern="[1-9][0-9]{5}" maxlength="6" autocomplete="postal-code" required>{{ problem('pincode') }}</div>
+    </fieldset>
+
+    <fieldset class="card space-y-4 p-5"><legend class="legend">{{ t('form.work') }}</legend>
+      <div><label class="label" for="service_category">{{ t('field.service_category') }}</label>
+        <select class="field" {{ attrs('service_category') }} required>
+          <option value="">{{ t('field.choose') }}</option>
+          {% for code in catalog.work_types %}<option value="{{ code }}" {{ 'selected' if values.get('service_category') == code }}>{{ t('service.' ~ code) }}</option>{% endfor %}
+        </select>{{ problem('service_category') }}</div>
+      <div><label class="label" for="work_type">{{ t('field.work_type') }}</label>
+        <select class="field" {{ attrs('work_type') }} data-filter="service_category" required>
+          <option value="">{{ t('field.choose') }}</option>
+          {% for service, codes in catalog.work_types.items() %}
+          <optgroup label="{{ t('service.' ~ service) }}" data-group="{{ service }}">
+            {% for code in codes %}<option value="{{ code }}" {{ 'selected' if values.get('work_type') == code }}>{{ t('work.' ~ code) }}</option>{% endfor %}
+          </optgroup>
+          {% endfor %}
+        </select>{{ problem('work_type') }}</div>
+      <div><label class="label" for="description">{{ t('field.description') }}</label>
+        <textarea class="field min-h-32" {{ attrs('description') }} maxlength="2000" required>{{ values.get('description', '') }}</textarea>{{ problem('description') }}</div>
+      <div><label class="label" for="preferred_date">{{ t('field.preferred_date') }}</label>
+        <input class="field" type="date" {{ attrs('preferred_date') }} value="{{ values.get('preferred_date', '') }}" min="{{ min_date }}" max="{{ max_date }}" required>{{ problem('preferred_date') }}</div>
+      <div><label class="label" for="property_type">{{ t('field.property_type') }}</label>
+        <select class="field" {{ attrs('property_type') }} required>
+          <option value="">{{ t('field.choose') }}</option>
+          {% for code in property_types %}<option value="{{ code }}" {{ 'selected' if values.get('property_type') == code }}>{{ t('property.' ~ code) }}</option>{% endfor %}
+        </select>{{ problem('property_type') }}</div>
+      <div><label class="label" for="images">{{ t('field.images') }}</label>
+        <input class="file" type="file" {{ attrs('images') }} accept="image/jpeg,image/png,image/webp" multiple>
+        <p class="hint">{{ t('field.images_hint') }}</p>{{ problem('images') }}
+        {% if saved_images %}
+        <p class="hint">{{ t('field.images_saved', count=saved_images|length) }}</p>
+        <label class="mt-2 flex items-center gap-2"><input type="checkbox" name="remove_images" value="yes"> {{ t('field.images_remove') }}</label>
+        {% endif %}
+      </div>
+    </fieldset>
+
+    <p class="text-sm text-slate-600">{{ t('form.consent_note') }}
+      <a class="link" href="{{ url_for('pages.legal', page='privacy') }}" target="_blank" rel="noopener">{{ t('consent.privacy') }}</a></p>
+    <button class="btn w-full" type="submit">{{ t('form.continue') }}</button>
+  </form>
+</div>
+{% endblock %}

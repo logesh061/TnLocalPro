@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}{{ t('legal.' ~ page ~ '.title') }}{% endblock %}
+{% block content %}
+<div class="wrap max-w-2xl py-10">
+  <p class="notice-warn">{{ t('legal.draft') }}</p>
+  <h1 class="mt-5 text-2xl font-extrabold">{{ t('legal.' ~ page ~ '.title') }}</h1>
+  {% for n in (1, 2, 3) %}<p class="mt-4 text-slate-700">{{ t('legal.' ~ page ~ '.' ~ n) }}</p>{% endfor %}
+  <p class="mt-6 font-semibold">{{ settings.brand_name }} · {{ settings.contact_phone }} · {{ settings.contact_email }}</p>
+</div>
+{% endblock %}

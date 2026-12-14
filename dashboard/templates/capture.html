@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/bridge.js') }}" defer></script><script src="{{ url_for('static', filename='js/capture.js') }}" defer></script>{% endblock %}
+{% block title %}Capture{% endblock %}
+{% block subtitle %}Pick a search, then scroll Google Maps yourself. Submit and complete from the extension popup.{% endblock %}
+{% block content %}
+<div id="extension" class="notice notice-neutral" role="status">Looking for the TnLocalPro extension…</div>
+<section class="card p-5">
+  <h2 class="mb-4 font-semibold">New capture</h2>
+  <div class="grid items-end gap-4 sm:grid-cols-2 xl:grid-cols-[1fr_1fr_1.3fr_1.8fr_auto]">
+    <label class="label">District <select id="district" class="field"></select></label>
+    <label class="label">Search location <select id="location" class="field"></select></label>
+    <label class="label">Service <select id="service" class="field"></select></label>
+    <label class="label">Search phrase <select id="phrase" class="field"></select></label>
+    <button id="start" class="btn btn-primary" disabled>Start capture</button>
+  </div>
+</section>
+<div id="request" class="notice notice-info" role="status" aria-live="polite" hidden><div class="flex items-center justify-between gap-3"><span id="request-text"></span><button id="dismiss" class="btn btn-secondary btn-small">Dismiss</button></div></div>
+<section class="card overflow-hidden">
+  <h2 class="px-5 py-4 font-semibold">Capture history</h2>
+  <div class="overflow-x-auto"><table class="table">
+    <thead><tr><th>Started</th><th>Search location</th><th>Search</th><th>Status</th><th>Saved</th><th>Draft in this browser</th><th><span class="sr-only">Actions</span></th></tr></thead>
+    <tbody id="history"></tbody>
+  </table></div>
+</section>
+{% endblock %}

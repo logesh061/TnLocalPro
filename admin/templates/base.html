@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>{% block title %}Admin{% endblock %} | Enquiry admin</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='admin.css') }}">
+</head>
+<body>
+  {% if admin %}
+  <header class="bg-slate-900 text-white">
+    <div class="wrap flex flex-wrap items-center gap-x-6 gap-y-2 py-3">
+      <strong>Enquiry admin</strong>
+      <nav class="flex gap-4 text-sm">
+        <a class="hover:underline" href="{{ url_for('overview') }}">Overview</a>
+        <a class="hover:underline" href="{{ url_for('enquiry_list') }}">Enquiries</a>
+        <a class="hover:underline" href="{{ url_for('provider_list') }}">Providers</a>
+      </nav>
+      {% if no_password %}<span class="ml-auto text-sm font-semibold text-amber-300">No password mode</span>{% else %}
+      <form method="post" action="{{ url_for('logout') }}" class="ml-auto flex items-center gap-3 text-sm">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <span class="text-slate-300">{{ admin.username }}</span>
+        <button class="rounded-lg border border-slate-600 px-3 py-1 hover:bg-slate-800">Log out</button>
+      </form>
+      {% endif %}
+    </div>
+  </header>
+  {% endif %}
+  <main class="wrap py-6">
+    {% for kind, message in get_flashed_messages(with_categories=true) %}
+      <p class="{{ 'notice-error' if kind == 'error' else 'notice-ok' }} mb-4" role="alert">{{ message }}</p>
+    {% endfor %}
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>

@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}{{ t('done.title') }}{% endblock %}
+{% block content %}
+<div class="wrap max-w-md py-12 text-center">
+  <div class="card p-8" role="status">
+    <h1 class="text-2xl font-extrabold text-teal-800">{{ t('done.title') }}</h1>
+    <p class="mt-5 text-sm text-slate-500">{{ t('done.reference') }}</p>
+    <p class="mt-1 select-all font-mono text-3xl font-bold" id="reference">{{ reference }}</p>
+    <p class="mt-5 text-slate-600">{{ t('done.next') }}</p>
+    <a class="btn mt-6" href="{{ url_for('enquiry.form') }}">{{ t('done.another') }}</a>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,32 @@
+{
+  "districts": {
+    "Coimbatore": {
+      "major_towns": ["Coimbatore", "Pollachi", "Mettupalayam", "Sulur", "Annur", "Kinathukadavu",
+        "Valparai", "Madukkarai", "Perur", "Anaimalai", "Karamadai", "Gudalur"],
+      "smaller_towns": ["Periyanaickenpalayam", "Karumathampatti", "Somanur", "Sirumugai",
+        "Thondamuthur", "Irugur", "Kannampalayam", "Pallapalayam", "Othakalmandapam", "Vedapatti",
+        "Vellalore", "Alanthurai", "Chettipalayam", "Dhaliyur", "Ettimadai", "Idikarai",
+        "Pooluvapatti", "Sarcarsamakulam", "Kovilpalayam", "Negamam", "Zamin Uthukuli",
+        "Vettaikaranpudur", "Kottur", "Samathur"],
+      "localities": ["Gandhipuram", "RS Puram", "Peelamedu", "Saibaba Colony", "Singanallur",
+        "Saravanampatti", "Ganapathy", "Ramanathapuram", "Race Course", "Town Hall", "Ukkadam",
+        "Vadavalli", "Kuniyamuthur", "Podanur", "Sundarapuram", "Kurichi", "Ondipudur",
+        "Kalapatti", "Kavundampalayam", "Thudiyalur"]
+    },
+    "Tiruppur": {
+      "major_towns": ["Tiruppur", "Palladam", "Avinashi", "Kangeyam", "Dharapuram", "Udumalpet",
+        "Mangalam", "Uthukuli", "Madathukulam", "Vellakoil"],
+      "smaller_towns": ["Thirumuruganpoondi", "Mulanur", "Kundadam", "Pongalur", "Kunnathur",
+        "Chinnakkampalayam", "Dhali", "Kaniyur", "Komaralingam", "Perumanallur", "Sevur",
+        "Gudimangalam"],
+      "localities": ["Anupparpalayam", "Velampalayam", "Nallur", "Veerapandi", "Andipalayam",
+        "Muthanampalayam", "Mannarai", "Muruganpalayam", "Iduvampalayam"]
+    }
+  },
+  "services": {
+    "Painting Services": ["Painters", "Painting Contractors", "House Painting Services",
+      "Commercial Painting Services"],
+    "Plumbing Services": ["Plumbers", "Plumbing Contractors", "Plumbing Services",
+      "Emergency Plumbing Services"]
+  }
+}

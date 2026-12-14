@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% from "_parts.html" import faq %}
+{% block content %}
+<section class="hero">
+  <div class="wrap py-14 text-center sm:py-20">
+    <h1 class="mx-auto max-w-3xl text-balance text-3xl font-extrabold leading-tight sm:text-5xl sm:leading-tight">{{ t('home.headline') }}</h1>
+    <p class="mx-auto mt-5 max-w-2xl text-lg text-teal-50">{{ t('home.sub') }}</p>
+    <a class="btn-accent mt-8" href="{{ url_for('enquiry.form', **attribution_args) }}">{{ t('cta.enquire') }}</a>
+  </div>
+</section>
+<section class="wrap section">
+  <h2 class="h2">{{ t('home.services') }}</h2>
+  <div class="grid gap-5 sm:grid-cols-2">
+    {% for service in ('painting', 'plumbing') %}
+    <article class="card p-6">
+      <div class="icon" aria-hidden="true">{% include "_icon_" ~ service ~ ".svg" %}</div>
+      <h3 class="mt-4 text-xl font-bold">{{ t('service.' ~ service) }}</h3>
+      <p class="mt-2 text-slate-600">{{ t(service ~ '.card') }}</p>
+      <div class="mt-5 flex flex-wrap items-center gap-4">
+        <a class="btn" href="{{ url_for('enquiry.form', service=service, **attribution_args) }}">{{ t('cta.' ~ service) }}</a>
+        <a class="link" href="{{ url_for('pages.landing', service=service, **attribution_args) }}">{{ t('cta.learn') }}<span class="sr-only"> — {{ t('service.' ~ service) }}</span></a>
+      </div>
+    </article>
+    {% endfor %}
+  </div>
+</section>
+<section class="wrap section" id="how">
+  <h2 class="h2">{{ t('how.title') }}</h2>
+  <ol class="grid gap-5 sm:grid-cols-3">
+    {% for n in (1, 2, 3) %}
+    <li class="card p-5"><span class="step">{{ n }}</span><h3 class="mt-3 font-bold">{{ t('how.' ~ n ~ '.t') }}</h3><p class="mt-1 text-slate-600">{{ t('how.' ~ n ~ '.d') }}</p></li>
+    {% endfor %}
+  </ol>
+</section>
+<section class="wrap section">
+  <h2 class="h2">{{ t('why.title') }}</h2>
+  <div class="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+    {% for n in (1, 2, 3, 4) %}
+    <div class="card p-5"><h3 class="font-bold text-teal-800">{{ t('why.' ~ n ~ '.t') }}</h3><p class="mt-1 text-slate-600">{{ t('why.' ~ n ~ '.d') }}</p></div>
+    {% endfor %}
+  </div>
+</section>
+<section class="wrap section max-w-3xl" id="faq">
+  <h2 class="h2">{{ t('faq.title') }}</h2>
+  {{ faq(['faq.1', 'faq.2', 'faq.3', 'faq.4'], t) }}
+</section>
+<section class="wrap section" id="contact">
+  <div class="card p-6">
+    <h2 class="text-xl font-bold">{{ t('contact.title') }}</h2>
+    <dl class="mt-3 grid gap-2 sm:grid-cols-2">
+      <div><dt class="text-sm text-slate-500">{{ t('contact.phone') }}</dt><dd class="font-semibold">{{ settings.contact_phone }}</dd></div>
+      <div><dt class="text-sm text-slate-500">{{ t('contact.email') }}</dt><dd class="break-all font-semibold">{{ settings.contact_email }}</dd></div>
+    </dl>
+  </div>
+</section>
+{% endblock %}

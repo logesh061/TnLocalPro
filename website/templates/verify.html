@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}{{ t('verify.title') }}{% endblock %}
+{% block content %}
+<div class="wrap max-w-md py-10">
+  <div class="card p-6">
+    <h1 class="text-2xl font-extrabold">{{ t('verify.title') }}</h1>
+    <p class="mt-2 text-slate-600">{{ t('verify.intro', mobile=mobile) }}</p>
+    {% if message %}<p class="notice-error mt-4" role="alert">{{ t(message[0], **message[1]) }}</p>{% endif %}
+    {% if dev_code %}<p class="dev-code" data-dev-code="{{ dev_code }}"><strong>DEVELOPMENT ONLY</strong> — your code is <span class="font-mono text-xl">{{ dev_code }}</span></p>{% endif %}
+    {% if active %}
+    <form method="post" action="{{ url_for('enquiry.check') }}" class="mt-5" data-busy="{{ t('form.sending') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label class="label" for="code">{{ t('verify.code') }}</label>
+      <input class="field text-center font-mono text-2xl tracking-widest" id="code" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required>
+      <p class="hint">{{ t('verify.expires') }}</p>
+      <button class="btn mt-4 w-full">{{ t('verify.submit') }}</button>
+    </form>
+    {% endif %}
+    <form method="post" action="{{ url_for('enquiry.send') }}" class="mt-4" data-busy="{{ t('form.sending') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="{{ 'btn-secondary' if active else 'btn' }} w-full" {% if cooldown %}data-cooldown="{{ cooldown }}"{% endif %}>{{ t('verify.resend') if active or cooldown else t('verify.send') }}</button>
+      {% if cooldown %}<p class="hint" data-wait="{{ t('verify.wait', seconds='%s') }}">{{ t('verify.wait', seconds=cooldown) }}</p>{% endif %}
+    </form>
+    <p class="mt-5 text-center"><a class="link" href="{{ url_for('enquiry.form') }}">{{ t('verify.edit') }}</a></p>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,24 @@
+{% macro badge(status) %}<span class="badge {{ {'New':'badge-new','Completed':'badge-good','Approved':'badge-good','Rejected':'badge-bad','Declined':'badge-bad','Closed':'badge-off','Inactive':'badge-off'}.get(status, 'badge-mid') }}">{{ status }}</span>{% endmacro %}
+
+{% macro enquiry_table(rows, word) %}
+<div class="card overflow-x-auto">
+  <table class="table">
+    <thead><tr><th>Reference</th><th>Customer</th><th>City / district</th><th>Locality</th><th>Service</th><th>Submitted (IST)</th><th>Status</th></tr></thead>
+    <tbody>
+      {% for e, status in rows %}
+      <tr>
+        <td><a class="link font-mono" href="{{ url_for('enquiry_detail', reference=e.reference_number) }}">{{ e.reference_number }}</a></td>
+        <td>{{ e.full_name }}<div class="muted">{{ e.mobile_number }}</div></td>
+        <td>{{ e.location }}<div class="muted">{{ e.district }}</div></td>
+        <td>{{ e.area }}</td>
+        <td>{{ word('service.' ~ e.service_category) }}<div class="muted">{{ word('work.' ~ e.work_type) }}</div></td>
+        <td class="whitespace-nowrap">{{ e.submitted_at|ist }}</td>
+        <td>{{ badge(status) }}</td>
+      </tr>
+      {% else %}
+      <tr><td colspan="7" class="muted">No enquiries found.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endmacro %}

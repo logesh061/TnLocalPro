@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% from "_parts.html" import badge %}
+{% block title %}Providers{% endblock %}
+{% block content %}
+<div class="flex flex-wrap items-center justify-between gap-3"><h1 class="h1">Providers</h1><a class="btn" href="{{ url_for('provider_form') }}">Add provider</a></div>
+<p class="muted mt-2">Only providers you have recorded as Approved can receive an assignment. Scraped businesses are never added automatically.</p>
+<div class="card mt-4 overflow-x-auto"><table class="table">
+  <thead><tr><th>Name</th><th>Mobile</th><th>Area</th><th>Services</th><th>Contact</th><th>Agreement</th><th>Added (IST)</th></tr></thead>
+  <tbody>{% for p in providers %}
+    <tr><td><a class="link" href="{{ url_for('provider_form', ident=p.id) }}">{{ p.name }}</a></td><td>{{ p.mobile_number }}</td>
+      <td>{{ p.locality or '-' }}<div class="muted">{{ p.district }} {{ p.pincode or '' }}</div></td>
+      <td>{{ [('Painting' if p.does_painting), ('Plumbing' if p.does_plumbing)]|select('string')|join(', ') }}</td>
+      <td>{{ p.contact_status }}</td><td>{{ badge(p.agreement_state) }}</td><td class="whitespace-nowrap">{{ p.created_at|ist }}</td></tr>
+  {% else %}<tr><td colspan="7" class="muted">No providers yet.</td></tr>{% endfor %}</tbody>
+</table></div>
+{% endblock %}

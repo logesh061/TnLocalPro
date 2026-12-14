@@ -1,0 +1,28 @@
+#!/bin/bash
+# start      -> TnLocalPro dashboard only  (http://127.0.0.1:8765)
+# start all  -> dashboard + customer website (8780) + private admin (8781, no login)
+# Ctrl-C stops everything this command started. Logs: logs/*.log
+cd "$(dirname "$(readlink -f "$0")")/.." || exit 1
+mode=${1:-dashboard}
+case "$mode" in dashboard|all) ;; *) echo "Usage: start [all]" >&2; exit 2;; esac
+mkdir -p logs
+pids=()
+busy() { (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null; }
+launch() { # name port command...
+  local name=$1 port=$2; shift 2
+  if busy "$port"; then echo "$name: port $port already in use, not starting"; return; fi
+  "$@" >"logs/$name.log" 2>&1 &
+  pids+=($!)
+  echo "$name: http://127.0.0.1:$port  (log: logs/$name.log)"
+}
+trap 'echo; echo "Stopping..."; kill "${pids[@]}" 2>/dev/null; wait; exit 0' INT TERM
+launch dashboard 8765 python3 -m backend.app
+if [ "$mode" = all ]; then
+  launch website 8780 env WEBSITE_ENV=development python3 -m website
+  launch admin 8781 python3 -m admin --no-password
+fi
+[ ${#pids[@]} -eq 0 ] && exit 1
+sleep 3
+for pid in "${pids[@]}"; do kill -0 "$pid" 2>/dev/null || echo "A server exited early; check logs/*.log"; done
+echo "Running. Press Ctrl-C to stop."
+wait

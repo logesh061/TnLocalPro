@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/leads.js') }}" defer></script>{% endblock %}
+{% block title %}Providers{% endblock %}
+{% block subtitle %}Businesses collected from your captures. Review, classify and track them here; scraped details are never changed.{% endblock %}
+{% block content %}
+<section id="cards" class="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-7" aria-label="Summary"></section>
+<form id="filters" class="flex flex-wrap items-center gap-3">
+  <label class="search-box">
+    <svg class="h-[18px] w-[18px] shrink-0 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+    <span class="sr-only">Search</span>
+    <input name="q" type="search" placeholder="Search by business name, phone number or address" autocomplete="off">
+  </label>
+  <div class="relative">
+    <button type="button" id="filter-toggle" class="filter-btn" aria-expanded="false" aria-controls="filter-panel">
+      <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18l-7 8v6l-4 2v-8L3 5Z"/></svg>
+      Filter <span id="filter-count" class="filter-count" hidden></span>
+    </button>
+    <div id="filter-panel" class="filter-panel" role="dialog" aria-label="Filters" hidden>
+      <div class="flex items-center justify-between border-b border-slate-100 px-4 py-3">
+        <span class="text-sm font-semibold text-slate-800">Filters</span>
+        <div class="flex items-center gap-2">
+          <button type="button" id="filter-clear" class="filter-btn px-2.5 text-xs" disabled>Clear</button>
+          <button type="button" id="filter-close" class="flex h-7 w-7 items-center justify-center rounded-md text-slate-400 hover:bg-slate-100 hover:text-rose-600" aria-label="Close filters">
+            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+          </button>
+        </div>
+      </div>
+      <div id="filter-groups" class="p-2"></div>
+    </div>
+  </div>
+</form>
+<section class="card overflow-hidden">
+  <div class="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
+    <p id="summary" class="text-sm text-slate-500" role="status"></p>
+    <div class="flex gap-2"><a id="export" class="btn btn-secondary btn-small" href="/api/v1/leads/export.csv" download title="Download every provider matching the current filters and sort, not just this page">Export CSV</a><button id="previous" class="btn btn-secondary btn-small">Previous</button><button id="next" class="btn btn-secondary btn-small">Next</button></div>
+  </div>
+  <div class="overflow-x-auto"><table class="table">
+    <thead><tr>
+      <th aria-sort="none"><button type="button" class="sort" data-sort="name">Business</button></th><th>Phone</th><th>Website</th><th>Business address</th><th>First found<br>by searching</th>
+      <th aria-sort="none"><button type="button" class="sort" data-sort="rating">Rating</button></th>
+      <th aria-sort="none"><button type="button" class="sort" data-sort="relevance">Relevance</button></th>
+      <th aria-sort="none"><button type="button" class="sort" data-sort="verification">Verification</button></th>
+      <th aria-sort="none"><button type="button" class="sort" data-sort="onboarding">Onboarding</button></th>
+      <th aria-sort="none"><button type="button" class="sort" data-sort="priority">Priority</button></th>
+      <th aria-sort="none"><button type="button" class="sort" data-sort="last_contacted">Last contacted</button></th><th></th></tr></thead>
+    <tbody id="leads"></tbody>
+  </table></div>
+</section>
+<dialog id="manage" class="card w-full max-w-2xl p-0 backdrop:bg-slate-900/40" aria-labelledby="manage-title">
+  <form id="manage-form" class="grid gap-4 p-5 sm:grid-cols-2">
+    <div class="sm:col-span-2"><h2 id="manage-title" class="text-lg font-semibold text-slate-900"></h2><p id="manage-sub" class="text-sm text-slate-500"></p></div>
+    <label class="label">Service relevance <select name="service_relevance" class="field"><option>Painting Contractor</option><option>Related Business</option><option>Paint Shop</option><option>Unrelated</option><option>Uncertain</option></select></label>
+    <label class="label">Verification <select name="verification_status" class="field"><option>Not Verified</option><option>Verified</option><option>Rejected</option></select></label>
+    <label class="label">Onboarding <select name="onboarding_status" class="field"><option>Not Contacted</option><option>Contacted</option><option>Interested</option><option>Approved</option></select></label>
+    <label class="label">Contact priority <select name="contact_priority" class="field"><option>High</option><option>Medium</option><option>Low</option></select></label>
+    <label class="label">Last contacted <input type="date" name="last_contacted_on" class="field"></label>
+    <label class="label sm:col-span-2">Internal notes <textarea name="notes" rows="4" maxlength="2000" class="field"></textarea></label>
+    <div class="sm:col-span-2"><h3 class="label">Possible duplicates</h3><div id="duplicates" class="mt-2 space-y-2 text-sm"></div></div>
+    <p id="manage-error" class="notice notice-danger sm:col-span-2" role="alert" hidden></p>
+    <div class="flex justify-end gap-2 sm:col-span-2"><button type="button" id="manage-cancel" class="btn btn-secondary">Cancel</button><button type="submit" class="btn btn-primary">Save</button></div>
+  </form>
+</dialog>
+{% endblock %}

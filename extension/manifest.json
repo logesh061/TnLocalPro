@@ -1,0 +1,22 @@
+{
+  "manifest_version": 3,
+  "name": "TnLocalPro",
+  "version": "0.6.0",
+  "description": "Save Google Maps listings you browse to your local TnLocalPro database.",
+  "minimum_chrome_version": "110",
+  "permissions": ["storage", "unlimitedStorage"],
+  "host_permissions": ["http://127.0.0.1/*"],
+  "background": { "service_worker": "background.js" },
+  "action": { "default_popup": "popup.html", "default_title": "TnLocalPro" },
+  "content_scripts": [
+    { "matches": ["http://127.0.0.1/*"], "js": ["dashboard-bridge.js"], "run_at": "document_idle" },
+    {
+      "matches": ["https://www.google.com/maps/*", "https://www.google.co.in/maps/*"],
+      "js": ["maps-parser.js", "content.js"],
+      "run_at": "document_idle"
+    }
+  ],
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'self'; connect-src http://127.0.0.1:8765"
+  }
+}

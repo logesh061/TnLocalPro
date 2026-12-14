@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% from "_parts.html" import faq %}
+{% block title %}{{ t(service ~ '.headline') }}{% endblock %}
+{% block content %}
+<section class="hero">
+  <div class="wrap py-12 sm:py-16">
+    <h1 class="max-w-2xl text-3xl font-extrabold leading-tight sm:text-4xl sm:leading-tight">{{ t(service ~ '.headline') }}</h1>
+    <p class="mt-4 max-w-2xl text-lg text-teal-50">{{ t(service ~ '.intro') }}</p>
+    <a class="btn-accent mt-7" href="{{ url_for('enquiry.form', service=service, **attribution_args) }}">{{ t('cta.' ~ service) }}</a>
+  </div>
+</section>
+<section class="wrap section">
+  <h2 class="h2">{{ t('types.title') }}</h2>
+  <ul class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+    {% for code in work_types %}<li class="card p-4 font-medium">{{ t('work.' ~ code) }}</li>{% endfor %}
+  </ul>
+</section>
+<section class="wrap section">
+  <h2 class="h2">{{ t('benefits.title') }}</h2>
+  <ul class="grid gap-3 sm:grid-cols-3">
+    {% for n in (1, 2, 3) %}<li class="card p-5 text-slate-700">{{ t(service ~ '.benefit.' ~ n) }}</li>{% endfor %}
+  </ul>
+</section>
+<section class="wrap section max-w-3xl">
+  <h2 class="h2">{{ t('faq.title') }}</h2>
+  {{ faq([service ~ '.faq.1', service ~ '.faq.2', 'faq.2', 'faq.3'], t) }}
+  <p class="mt-8 text-center"><a class="btn" href="{{ url_for('enquiry.form', service=service, **attribution_args) }}">{{ t('cta.enquire') }}</a></p>
+</section>
+{% endblock %}

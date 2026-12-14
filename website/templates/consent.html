@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}{{ t('consent.title') }}{% endblock %}
+{% block content %}
+<div class="wrap max-w-2xl py-8">
+  <h1 class="text-2xl font-extrabold">{{ t('consent.title') }}</h1>
+  <p class="notice-ok mt-4">{{ t('consent.verified') }}</p>
+  {% if error_key %}<p class="notice-error mt-4" role="alert">{{ t(error_key) }}</p>{% endif %}
+  <dl class="card mt-5 divide-y divide-slate-100 px-5">
+    {% for label, value in [
+        ('field.full_name', enquiry.full_name), ('field.mobile_number', enquiry.mobile_number),
+        ('field.district', t('district.' ~ enquiry.district)), ('field.location', enquiry.location),
+        ('field.area', enquiry.area), ('field.pincode', enquiry.pincode),
+        ('field.service_category', t('service.' ~ enquiry.service_category)),
+        ('field.work_type', t('work.' ~ enquiry.work_type)), ('field.description', enquiry.description),
+        ('field.preferred_date', enquiry.preferred_date),
+        ('field.property_type', t('property.' ~ enquiry.property_type)),
+        ('consent.photos', enquiry.images|length)] %}
+    <div class="grid gap-1 py-3 sm:grid-cols-3"><dt class="text-sm text-slate-500">{{ t(label) }}</dt><dd class="whitespace-pre-line break-words sm:col-span-2">{{ value }}</dd></div>
+    {% endfor %}
+  </dl>
+  <p class="mt-3"><a class="link" href="{{ url_for('enquiry.form') }}">{{ t('verify.edit') }}</a></p>
+  <form method="post" action="{{ url_for('enquiry.consent') }}" class="card mt-5 p-5" data-busy="{{ t('form.sending') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="form_token" value="{{ enquiry.submission_token }}">
+    <input type="hidden" name="consent_version" value="{{ consent_version }}">
+    <input type="hidden" name="consent_language" value="{{ lang }}">
+    <label class="flex items-start gap-3"><input class="mt-1 h-5 w-5 shrink-0" type="checkbox" name="consent" value="yes" required><span>{{ consent_text }}</span></label>
+    <p class="hint mt-3">{{ t('consent.read') }}
+      <a class="link" href="{{ url_for('pages.legal', page='privacy') }}" target="_blank" rel="noopener">{{ t('consent.privacy') }}</a> ·
+      <a class="link" href="{{ url_for('pages.legal', page='terms') }}" target="_blank" rel="noopener">{{ t('consent.terms') }}</a></p>
+    <button class="btn mt-4 w-full">{{ t('consent.submit') }}</button>
+  </form>
+</div>
+{% endblock %}

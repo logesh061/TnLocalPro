@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% from "_parts.html" import enquiry_table %}
+{% block title %}Enquiries{% endblock %}
+{% block content %}
+<h1 class="h1">Enquiries</h1>
+<form method="post" action="{{ url_for('enquiry_list') }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <div class="card mt-4 grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-5">
+    <div><label class="label" for="q">Reference, name or mobile</label><input class="field" id="q" name="q" value="{{ filters.q }}" maxlength="80" autocomplete="off"></div>
+    {% for name, label, options in (('status', 'Status', statuses), ('district', 'District', districts), ('service', 'Service', services)) %}
+    <div><label class="label" for="{{ name }}">{{ label }}</label>
+      <select class="field" id="{{ name }}" name="{{ name }}"><option value="">All</option>
+        {% for option in options %}<option value="{{ option }}" {{ 'selected' if filters[name] == option }}>{{ word('service.' ~ option) if name == 'service' else option }}</option>{% endfor %}
+      </select></div>
+    {% endfor %}
+    <div class="flex items-end gap-2"><button class="btn" name="page" value="1">Search</button><a class="btn-secondary" href="{{ url_for('enquiry_list') }}">Clear</a></div>
+  </div>
+  <p class="muted my-3">{{ total }} enquiry(ies), newest first. Page {{ page }} of {{ pages }}.</p>
+  {{ enquiry_table(rows, word) }}
+  <div class="mt-3 flex gap-2">
+    {% if page > 1 %}<button class="btn-secondary" name="page" value="{{ page - 1 }}">Previous</button>{% endif %}
+    {% if page < pages %}<button class="btn-secondary" name="page" value="{{ page + 1 }}">Next</button>{% endif %}
+  </div>
+</form>
+{% endblock %}

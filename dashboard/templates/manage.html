@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/manage.js') }}" defer></script>{% endblock %}
+{% block title %}Manage{% endblock %}
+{% block subtitle %}Nothing is deleted: deactivated entries are hidden from new captures and history is kept. Renaming also changes the name shown on past captures; the search text they used stays as it was.{% endblock %}
+{% block content %}
+<div id="message" class="notice notice-warning" role="alert" hidden></div>
+<div class="grid items-start gap-5 xl:grid-cols-2 xl:grid-rows-[auto_1fr]">
+  {% for kind, title, parent, parent_label, limit, hint in [
+    ('locations', 'Locations', 'district', 'District', 120, 'New location'),
+    ('services', 'Services', none, none, 120, 'New service'),
+    ('search-phrases', 'Search phrases', 'service', 'Service', 150, 'New search phrase') ] %}
+  <section class="card p-5 {{ 'xl:row-span-2' if kind == 'locations' }}">
+    <h2 class="mb-3 font-semibold">{{ title }}</h2>
+    {% if parent %}<label class="label mb-3">{{ parent_label }} <select id="{{ parent }}" class="field"></select></label>{% endif %}
+    <form data-kind="{{ kind }}" class="mb-3 flex gap-2"><input class="field" maxlength="{{ limit }}" required aria-label="{{ hint }}" placeholder="{{ hint }}"><button class="btn btn-primary">Add</button></form>
+    <ul id="{{ kind }}" class="max-h-[32rem] space-y-1.5 overflow-y-auto pr-1"></ul>
+  </section>
+  {% endfor %}
+</div>
+{% endblock %}
