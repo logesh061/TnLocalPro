@@ -53,14 +53,14 @@
       <div><label class="label" for="service_category">{{ t('field.service_category') }}</label>
         <select class="field" {{ attrs('service_category') }} required>
           <option value="">{{ t('field.choose') }}</option>
-          {% for code in catalog.work_types %}<option value="{{ code }}" {{ 'selected' if values.get('service_category') == code }}>{{ t('service.' ~ code) }}</option>{% endfor %}
+          {% for code in catalog.work_types %}<option value="{{ code }}" {{ 'selected' if values.get('service_category') == code }}>{{ catalog.services[code] if t('service.' ~ code) == 'service.' ~ code else t('service.' ~ code) }}</option>{% endfor %}
         </select>{{ problem('service_category') }}</div>
       <div><label class="label" for="work_type">{{ t('field.work_type') }}</label>
         <select class="field" {{ attrs('work_type') }} data-filter="service_category" required>
           <option value="">{{ t('field.choose') }}</option>
           {% for service, codes in catalog.work_types.items() %}
-          <optgroup label="{{ t('service.' ~ service) }}" data-group="{{ service }}">
-            {% for code in codes %}<option value="{{ code }}" {{ 'selected' if values.get('work_type') == code }}>{{ t('work.' ~ code) }}</option>{% endfor %}
+          <optgroup label="{{ catalog.services[service] }}" data-group="{{ service }}">
+            {% for code in codes %}<option value="{{ code }}" {{ 'selected' if values.get('work_type') == code }}>{{ t('work.' ~ code) if t('work.' ~ code) != 'work.' ~ code else code.replace('_', ' ').capitalize() }}</option>{% endfor %}
           </optgroup>
           {% endfor %}
         </select>{{ problem('work_type') }}</div>

@@ -1,0 +1,1 @@
+{% macro status_badge(status) %}<span class="badge {{ {'Free':'badge-new','Unpaid':'badge-bad','Pending Verification':'badge-mid','Paid':'badge-good','Credited':'badge-off','Verified':'badge-good','Rejected':'badge-bad','Open':'badge-mid','Approved':'badge-good'}.get(status, 'badge-mid') }}">{{ status }}</span>{% endmacro %}

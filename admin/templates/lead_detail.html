@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% from "_parts.html" import csrf with context %}
+{% block title %}Lead {{ e.reference_number }}{% endblock %}
+{% block content %}
+<p><a class="link" href="{{ url_for('lead_list') }}">&larr; Lead distribution</a> &middot; <a class="link" href="{{ url_for('enquiry_detail', reference=e.reference_number) }}">Enquiry {{ e.reference_number }}</a></p>
+<h1 class="h1">Lead for {{ e.reference_number }}</h1>
+<p class="muted">{{ e.service_category }} &middot; {{ e.location }}, {{ e.district }} &middot; enquiry status {{ label(status) }}. Customer contact details are not shown on this page.</p>
+
+{% set dist = d.dist %}
+<section class="card mt-4 p-5"><h2 class="h3">State</h2>
+  {% if dist %}
+  <p><strong>{{ {'Awaiting Provider': 'No matching provider (Awaiting Provider)'}.get(dist.state, dist.state) }}</strong>{% if dist.state_reason %} <span class="muted">{{ dist.state_reason }}</span>{% endif %} <span class="muted">&middot; round {{ dist.round }} &middot; started {{ dist.started_at|ist }}</span></p>
+  {% if dist.claimed_at and dist.state in ('Reserved', 'Delivered') %}<p>Claimed {{ dist.claimed_at|ist }} (IST).</p>{% endif %}
+  {% else %}<p class="muted">This enquiry has not been offered to providers.</p>{% endif %}
+  {% if d.problem %}<p class="notice-warn mt-2">{{ d.problem }}</p>{% endif %}
+  <div class="mt-3 flex flex-wrap gap-6">
+    {% if not d.problem and (not dist or dist.state in ('Awaiting Provider', 'Withdrawn', 'Stopped', 'Delivered')) %}
+    <form method="post" action="{{ url_for('lead_start', reference=e.reference_number) }}" class="space-y-2">{{ csrf() }}
+      {% if dist and dist.state != 'Awaiting Provider' %}<input class="field" name="reason" minlength="5" maxlength="300" placeholder="Why start again?" aria-label="Reason" required>{% endif %}
+      <button class="btn">{{ 'Start again' if dist else 'Offer to matching providers' }}</button></form>{% endif %}
+    {% if dist and dist.state in ('Open', 'Reserved', 'Awaiting Provider') %}
+    <form method="post" action="{{ url_for('lead_withdraw', reference=e.reference_number) }}" class="space-y-2">{{ csrf() }}
+      <input class="field" name="reason" minlength="5" maxlength="300" placeholder="Why withdraw it?" aria-label="Reason" required>
+      <button class="btn-secondary">Withdraw from all providers</button></form>{% endif %}
+  </div>
+</section>
+
+<section class="card mt-4 p-5"><h2 class="h3">Matching providers now ({{ d.matching|length }})</h2>
+  <p class="muted">Approved, verified, terms accepted, active, accepting projects, offering the service and covering a place in {{ e.district }}.</p>
+  {% if d.matching %}<ul class="mt-2 list-disc pl-5">{% for p in d.matching %}<li><a class="link" href="{{ url_for('provider_detail', ident=p.id) }}">{{ p.name }}</a></li>{% endfor %}</ul>{% else %}<p class="notice-warn mt-2">No provider matches at the moment.</p>{% endif %}
+</section>
+
+<section class="card mt-4 overflow-x-auto p-5"><h2 class="h3">Providers it was offered to</h2>
+  <table class="table"><thead><tr><th>Provider</th><th>Status</th><th>Notified</th><th>Viewed</th><th>Claimed</th><th>Customer answered</th><th>Details shared</th><th>Contacted customer</th></tr></thead><tbody>
+  {% for r in d.recipients %}<tr><td><a class="link" href="{{ url_for('provider_detail', ident=r.provider_id) }}">{{ r.provider_name }}</a></td>
+    <td><strong>{{ r.status }}</strong></td>{% for col in (r.notified_at, r.viewed_at, r.claimed_at, r.decided_at, r.contact_shared_at, r.contacted_at) %}<td class="whitespace-nowrap">{{ col|ist if col else '-' }}</td>{% endfor %}</tr>
+  {% else %}<tr><td colspan="8" class="muted">No provider was notified.</td></tr>{% endfor %}</tbody></table>
+</section>
+
+<section class="card mt-4 overflow-x-auto p-5"><h2 class="h3">Customer consent requests</h2>
+  <table class="table"><thead><tr><th>Provider</th><th>Asked</th><th>Reminder due</th><th>Reminder sent</th><th>Expires</th><th>Outcome</th><th>Answered</th></tr></thead><tbody>
+  {% for c in d.consents %}<tr><td>{{ c.provider_name }}</td><td class="whitespace-nowrap">{{ c.requested_at|ist }}</td><td class="whitespace-nowrap">{{ c.reminder_due_at|ist }}</td>
+    <td class="whitespace-nowrap">{{ c.reminder_sent_at|ist if c.reminder_sent_at else '-' }}</td><td class="whitespace-nowrap">{{ c.expires_at|ist }}</td>
+    <td><strong>{{ c.outcome or 'Waiting for the customer' }}</strong></td><td class="whitespace-nowrap">{{ c.decided_at|ist if c.decided_at else '-' }}</td></tr>
+  {% else %}<tr><td colspan="7" class="muted">No provider has claimed this lead yet.</td></tr>{% endfor %}</tbody></table>
+  <p class="muted mt-2">Admins cannot answer for the customer. Each customer answer, with the wording shown, is stored with the request.</p>
+</section>
+
+<section class="card mt-4 p-5"><h2 class="h3">Messages</h2>
+  <ul class="space-y-1 text-sm">{% for m in d.messages %}<li>{{ m.created_at|ist }} &middot; {{ m.kind.replace('_', ' ') }} to {{ 'the customer' if m.to_kind == 'customer' else m.provider_name }} &middot; <strong>{{ m.status }}</strong>{% if m.error %} <span class="muted">({{ m.error }})</span>{% endif %}</li>
+  {% else %}<li class="muted">None.</li>{% endfor %}</ul>
+</section>
+
+<section class="card mt-4 p-5"><h2 class="h3">Complete history</h2>
+  <ul class="space-y-2 text-sm">{% for v in d.events|reverse %}<li><span class="muted">{{ v.created_at|ist }} &middot; {{ v.actor }}{% if v.admin_name %} ({{ v.admin_name }}){% endif %}{% if v.provider_name %} &middot; {{ v.provider_name }}{% endif %}</span><br><strong>{{ v.kind }}</strong>: {{ v.summary }}</li>
+  {% else %}<li class="muted">Nothing yet.</li>{% endfor %}</ul>
+</section>
+{% endblock %}

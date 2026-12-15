@@ -17,7 +17,7 @@ PASSWORD = "test-only-password-123"
 @pytest.fixture
 def website(tmp_path):
     return create_website(Settings(env="development", db_path=tmp_path / "enquiries.db",
-                                   upload_dir=tmp_path / "uploads", secret_key="w" * 40,
+                                   upload_dir=tmp_path / "uploads", secret_key="w" * 40, brand_name="Acme Home Services",
                                    min_free_bytes=0))
 
 
@@ -99,16 +99,132 @@ def rows(app):
 
 
 def provider_form(**changes):
-    return {"name": "Test Painter", "mobile_number": "9000000001", "district": "Coimbatore",
+    """The profile form. A painter based in Coimbatore who also covers Palladam (places by code)."""
+    form = {"name": "Test Painter", "contact_person": "Ravi Kumar", "mobile_number": "9000000001",
+            "business_address": "12 Main Road, Peelamedu", "district": "Coimbatore",
             "locality": "Peelamedu", "pincode": "641004", "services": "painting",
-            "contact_status": "Reached", "agreement_state": "Approved",
-            "agreement_confirmed": "yes", "evidence": "Agreed by phone on 4 Dec 2026", **changes}
+            "painting_types": ["interior", "exterior"], "localities": ["CBE-peelamedu", "TPR-palladam"],
+            "accepting_projects": "yes", "contact_status": "Reached"}
+    form.update(changes)
+    return form
+
+
+CHECK_KEYS = ("identity", "phone", "house_painting", "capabilities", "coverage", "accepting",
+              "contact_person")
+
+
+def verification_form(**changes):
+    form = {f"check_{key}": "yes" for key in CHECK_KEYS}
+    form.update({f"evidence_{key}": f"Checked by phone call ({key})" for key in CHECK_KEYS})
+    form.update(changes)
+    return form
+
+
+def terms_form(action="Accepted", **changes):
+    from datetime import datetime, timedelta
+    from website.app.services.validation import IST
+    agreed = (datetime.now(IST) - timedelta(minutes=5)).strftime("%Y-%m-%dT%H:%M")
+    form = {"action": action, "pricing_model": "Pay per qualified lead", "free_leads": "2",
+            "price_rupees": "99", "payment_method": "UPI after each paid lead",
+            "dispute_policy": "Duplicate or invalid leads are replaced.", "notes": ""}
+    if action == "Accepted":
+        form.update(provider_agreed="yes", agreed_at=agreed, evidence="Agreed on a phone call")
+    form.update(changes)
+    return form
+
+
+STAGES = ("Prospect", "Contacted", "Interested", "Verification Pending", "Verified",
+          "Terms Agreed", "Approved")
+
+
+def advance(admin, ident, stage):
+    """Take a provider to `stage` the real way: status moves, checklist, terms. Raises if refused."""
+    def post(path, data):
+        response = admin.post(f"/providers/{ident}/{path}", data)
+        assert response.status_code == 303
+    reach = STAGES.index(stage)
+    if reach >= 2:
+        post("status", {"status": "Interested"})
+    if reach >= 3:
+        post("verification", verification_form())
+        assert "Verification Pending" in admin.text(f"/providers/{ident}")
+    if reach >= 4:
+        post("status", {"status": "Verified"})
+    if reach >= 5:
+        post("terms", terms_form())
+        post("status", {"status": "Terms Agreed"})
+    if reach >= 6:
+        post("status", {"status": "Approved", "confirm_approval": "yes"})
 
 
 @pytest.fixture
 def provider(admin):
-    def create(**changes):
+    """Create a provider. `stage` is how far onboarding goes (default Approved)."""
+    legacy = {"Interested": "Interested", "Declined": "Rejected", "Approved": "Approved"}
+
+    def create(stage="Approved", **changes):
+        stage = legacy.get(changes.pop("agreement_state", None), stage)
+        changes.pop("agreement_confirmed", None)
+        changes.pop("evidence", None)
+        deactivate = changes.pop("is_active", None), changes.pop("active_reason", "")
         response = admin.post("/providers/new", provider_form(**changes))
         assert response.status_code == 303, response.get_data(as_text=True)
-        return int(response.headers["Location"].rsplit("/", 1)[1])
+        ident = int(response.headers["Location"].rsplit("/", 1)[1])
+        if stage == "Rejected":
+            admin.post(f"/providers/{ident}/status", {"status": "Rejected", "reason": "Not suitable"})
+        else:
+            advance(admin, ident, stage)
+        if deactivate[0] == "no":
+            admin.post(f"/providers/{ident}/active", {"is_active": "no", "active_reason": deactivate[1] or "Paused"})
+        return ident
     return create
+
+
+# ---- customer enquiry qualification helpers ------------------------------------------------
+
+ENQUIRY_CHECKS = ("genuine", "service", "location", "project", "willing")
+
+
+def now_ist(minutes_ago=10):
+    from datetime import datetime, timedelta
+    from website.app.services.validation import IST
+    return (datetime.now(IST) - timedelta(minutes=minutes_ago)).strftime("%Y-%m-%dT%H:%M")
+
+
+def contact_form(**changes):
+    form = {"attempted_at": now_ist(), "method": "Phone call", "outcome": "Customer confirmed requirement",
+            "notes": "Customer confirmed they want the house painted", "next_follow_up_on": ""}
+    form.update(changes)
+    return form
+
+
+def project_form(**changes):
+    form = {"painting_type": "Interior", "work_kind": "Repainting", "property_type": "house",
+            "approx_size_sqft": "1200", "rooms": "4", "floors": "1", "additional_requirements": "Two coats"}
+    form.update(changes)
+    return form
+
+
+def checks_form(**changes):
+    form = {f"check_{key}": "yes" for key in ENQUIRY_CHECKS}
+    form.update({f"evidence_{key}": f"Confirmed on the call ({key})" for key in ENQUIRY_CHECKS})
+    form.update(changes)
+    return form
+
+
+def qualify(admin, reference):
+    """Qualify an enquiry the real way: contact, project details, checklist, then Qualify."""
+    if "Qualified. Every rule holds" in admin.text(f"/enquiries/{reference}"):
+        return
+    base = f"/enquiries/{reference}"
+    admin.post(f"{base}/contact", contact_form())
+    admin.post(f"{base}/project", project_form())
+    admin.post(f"{base}/checks", checks_form())
+    admin.post(f"{base}/qualify", {"confirm_qualify": "yes"})
+
+
+@pytest.fixture
+def plumbing(website):
+    """Plumbing is a future service and is off by default; tests that need it switch it on."""
+    from website.tests.conftest import set_active
+    set_active(website, "services", "code = 'plumbing'", True)

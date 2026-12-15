@@ -24,6 +24,20 @@ def app(settings):
     return create_app(settings)
 
 
+def set_active(app, table, where, active):
+    """Switch a configured service, district or location on or off, as an admin would."""
+    from sqlalchemy import text
+    with Session(app.extensions["engine"]) as db:
+        db.execute(text(f"UPDATE {table} SET active = :a WHERE {where}"), {"a": int(active)})
+        db.commit()
+
+
+@pytest.fixture
+def plumbing(app):
+    """Plumbing is a future service, off by default. Tests that need it switch it on."""
+    set_active(app, "services", "code = 'plumbing'", True)
+
+
 def image_bytes(kind="JPEG", size=(40, 30), **save):
     out = io.BytesIO()
     Image.new("RGB", size, "red").save(out, format=kind, **save)

@@ -1,0 +1,4 @@
+{% macro pay_badge(status) %}<span class="badge {{ {'Free':'badge-new','Unpaid':'badge-bad','Pending Verification':'badge-mid','Paid':'badge-good','Credited':'badge-off','Verified':'badge-good','Rejected':'badge-bad','Open':'badge-mid','Approved':'badge-good'}.get(status, 'badge-mid') }}">{{ status }}</span>{% endmacro %}
+{% macro tabs(active) %}<p class="mt-3 flex flex-wrap gap-4 text-sm">
+  {% for key, label, endpoint in [('overview', 'Overview', 'billing_page'), ('records', 'All billing records', 'billing_records'), ('payments', 'Payments to verify', 'billing_payments'), ('disputes', 'Disputes', 'billing_disputes'), ('settings', 'Price and UPI settings', 'billing_settings_page')] %}
+  <a class="link {{ 'font-bold' if key == active }}" href="{{ url_for(endpoint) }}">{{ label }}</a>{% endfor %}</p>{% endmacro %}

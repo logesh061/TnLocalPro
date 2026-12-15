@@ -15,7 +15,12 @@
       <nav class="flex gap-4 text-sm">
         <a class="hover:underline" href="{{ url_for('overview') }}">Overview</a>
         <a class="hover:underline" href="{{ url_for('enquiry_list') }}">Enquiries</a>
+        <a class="hover:underline" href="{{ url_for('lead_list') }}">Leads</a>
         <a class="hover:underline" href="{{ url_for('provider_list') }}">Providers</a>
+        <a class="hover:underline" href="{{ url_for('billing_page') }}">Billing</a>
+        <a class="hover:underline" href="{{ url_for('coverage_page') }}">Coverage</a>
+        <a class="hover:underline" href="{{ url_for('service_page') }}">Services</a>
+        <a class="hover:underline" href="{{ url_for('backup_page') }}">Backup</a>
       </nav>
       {% if no_password %}<span class="ml-auto text-sm font-semibold text-amber-300">No password mode</span>{% else %}
       <form method="post" action="{{ url_for('logout') }}" class="ml-auto flex items-center gap-3 text-sm">

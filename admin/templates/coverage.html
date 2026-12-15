@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% from "_parts.html" import csrf with context %}
+{% block title %}Coverage{% endblock %}
+{% block content %}
+<h1 class="h1">Districts and places</h1>
+<p class="muted mt-1">Customers can choose a place that is switched on, in a district that is switched on. Nothing is deleted: places used by enquiries or providers can only be switched off.</p>
+<div class="card mt-4 overflow-x-auto"><table class="table">
+  <thead><tr><th>District</th><th>Code</th><th>State</th><th>Places on / total</th><th>Enquiries</th><th>Status</th></tr></thead>
+  <tbody>{% for d in districts %}<tr>
+    <td><a class="link" href="{{ url_for('district_page', code=d.code) }}">{{ d.name }}</a></td><td class="font-mono">{{ d.code }}</td><td>{{ d.state }}</td>
+    <td>{{ d.active_places }} / {{ d.places }}</td><td>{{ d.enquiries }}</td>
+    <td><span class="badge {{ 'badge-good' if d.active else 'badge-off' }}">{{ 'On' if d.active else 'Off' }}</span></td></tr>{% endfor %}</tbody></table></div>
+<form method="post" action="{{ url_for('district_add') }}" class="card mt-4 grid gap-3 p-4 sm:grid-cols-4">{{ csrf() }}
+  <h2 class="h3 sm:col-span-4">Add a district</h2>
+  <div><label class="label" for="dname">Name</label><input class="field" id="dname" name="name" maxlength="80" required></div>
+  <div><label class="label" for="dcode">Code (capitals, e.g. SLM)</label><input class="field" id="dcode" name="code" maxlength="8" required></div>
+  <div><label class="label" for="dstate">State</label><input class="field" id="dstate" name="state" maxlength="80" value="Tamil Nadu"></div>
+  <div class="flex items-end"><button class="btn">Add (switched off)</button></div>
+</form>
+<h2 class="h2">Recent changes</h2>
+<ul class="space-y-1 text-sm">{% for e in events %}<li>{{ e.summary }} <span class="muted">· {{ e.created_at[:16] }} UTC by {{ e.username }}</span></li>{% else %}<li class="muted">None yet.</li>{% endfor %}</ul>
+{% endblock %}

@@ -34,6 +34,15 @@
   .notice-error { @apply rounded-xl border border-red-200 bg-red-50 p-3 text-red-800; }
   .notice-ok { @apply rounded-xl border border-teal-200 bg-teal-50 p-3 text-teal-900; }
   .notice-warn { @apply rounded-xl border border-amber-300 bg-amber-50 p-3 font-semibold text-amber-900; }
+  .table { @apply w-full text-left text-sm; }
+  .table th { @apply border-b border-slate-200 px-3 py-2 font-semibold text-slate-600; }
+  .table td { @apply border-b border-slate-100 px-3 py-2 align-top; }
+  .badge { @apply inline-block whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold; }
+  .badge-new { @apply bg-sky-100 text-sky-800; }
+  .badge-mid { @apply bg-amber-100 text-amber-800; }
+  .badge-good { @apply bg-emerald-100 text-emerald-800; }
+  .badge-bad { @apply bg-red-100 text-red-800; }
+  .badge-off { @apply bg-slate-200 text-slate-700; }
   .dev-banner { @apply bg-amber-300 px-3 py-1 text-center text-xs font-bold text-slate-900; }
   .dev-code { @apply mt-4 rounded-xl border-2 border-dashed border-amber-500 bg-amber-50 p-3 text-center; }
 }

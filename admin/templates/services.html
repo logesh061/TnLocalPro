@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% from "_parts.html" import csrf with context %}
+{% block title %}Services{% endblock %}
+{% block content %}
+<h1 class="h1">Services</h1>
+<p class="muted mt-1">House Painting is the pilot. A service customers cannot choose yet stays switched off. Qualification works the same for every service; a service only adds the project details it needs.</p>
+<div class="mt-4 space-y-4">{% for s in services %}
+  <section class="card p-4"><div class="flex flex-wrap items-center gap-3"><h2 class="h3">{{ s.name }}</h2><span class="font-mono">{{ s.code }}</span>
+    <span class="badge {{ 'badge-good' if s.active else 'badge-off' }}">{{ 'On' if s.active else 'Off' }}</span><span class="muted">{{ s.enquiries }} enquiries</span></div>
+    <form method="post" action="{{ url_for('service_active', code=s.code) }}" class="mt-2 flex flex-wrap items-center gap-3">{{ csrf() }}
+      <input type="hidden" name="active" value="{{ '' if s.active else 'yes' }}">
+      {% if not s.active %}<label class="check"><input type="checkbox" name="confirm" value="yes"> Customers may now send enquiries for this service.</label>{% endif %}
+      <button class="btn-secondary">{{ 'Switch off' if s.active else 'Switch on' }}</button></form>
+    <ul class="mt-3 flex flex-wrap gap-2 text-sm">{% for w in s.work_types %}<li class="rounded-lg bg-slate-50 p-2">
+      <form method="post" action="{{ url_for('work_type_active', code=s.code, work_type=w.code) }}" class="flex items-center gap-2">{{ csrf() }}
+        <span>{{ w.name }} <span class="muted font-mono">{{ w.code }}</span></span><input type="hidden" name="active" value="{{ '' if w.active else 'yes' }}">
+        <button class="btn-secondary">{{ 'On → Off' if w.active else 'Off → On' }}</button></form></li>{% endfor %}</ul>
+    <form method="post" action="{{ url_for('work_type_add', code=s.code) }}" class="mt-3 flex gap-2">{{ csrf() }}
+      <label class="sr-only" for="wt-{{ s.id }}">New work type</label><input class="field" id="wt-{{ s.id }}" name="work_types" placeholder="code: Display name" maxlength="200">
+      <button class="btn-secondary">Add work type</button></form>
+  </section>{% endfor %}</div>
+<form method="post" action="{{ url_for('service_add') }}" class="card mt-4 grid gap-3 p-4 sm:grid-cols-3">{{ csrf() }}
+  <h2 class="h3 sm:col-span-3">Add a service</h2>
+  <div><label class="label" for="scode">Code (lower case, e.g. electrical)</label><input class="field" id="scode" name="code" maxlength="40" required></div>
+  <div><label class="label" for="sname">Name</label><input class="field" id="sname" name="name" maxlength="80" required></div>
+  <div><label class="label" for="swt">Work types (comma separated, "code: Name")</label><input class="field" id="swt" name="work_types" required></div>
+  <div><button class="btn">Add (switched off)</button></div>
+</form>
+<h2 class="h2">Recent changes</h2>
+<ul class="space-y-1 text-sm">{% for e in events %}<li>{{ e.summary }} <span class="muted">· {{ e.created_at[:16] }} UTC by {{ e.username }}</span></li>{% else %}<li class="muted">None yet.</li>{% endfor %}</ul>
+{% endblock %}

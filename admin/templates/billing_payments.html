@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% from "_billing.html" import pay_badge, tabs %}
+{% from "_parts.html" import csrf with context %}
+{% block title %}Payments{% endblock %}
+{% block content %}
+<h1 class="h1">Payments</h1>
+{{ tabs('payments') }}
+<p class="muted mt-3">Check each submission against your own UPI or bank statement. A provider's reference or screenshot proves nothing by itself: leads become Paid only when you verify them here.</p>
+<p class="mt-2 text-sm">{% for s in statuses %}<a class="link {{ 'font-bold' if s == status }}" href="{{ url_for('billing_payments', status=s) }}">{{ s }}</a> &middot; {% endfor %}<a class="link {{ 'font-bold' if status not in statuses }}" href="{{ url_for('billing_payments', status='all') }}">All</a></p>
+{% for s in rows %}
+<section class="card mt-3 p-5">
+  <div class="flex flex-wrap items-baseline justify-between gap-2"><h2 class="h3"><span class="font-mono">{{ s.reference }}</span> &middot; <a class="link" href="{{ url_for('billing_provider', ident=s.provider_id) }}">{{ s.provider_name }}</a></h2>{{ pay_badge(s.status) }}</div>
+  <p>Transaction reference <strong class="font-mono">{{ s.utr }}</strong> &middot; amount due <strong>{{ s.amount_paise|rupees }}</strong> &middot; sent {{ s.submitted_at|ist }}{% if s.paid_on %} &middot; provider says paid on {{ s.paid_on }}{% endif %}{% if s.source == 'Admin' %} &middot; recorded by an admin{% endif %}</p>
+  <p class="muted">Covers: {% for i in s['items'] %}{{ i.reference }} (lead {{ i.sequence_no }}, {{ i.amount_paise|rupees }}){{ ', ' if not loop.last }}{% endfor %}{% if s.note %} &middot; note: {{ s.note }}{% endif %}{% if s.has_proof %} &middot; <a class="link" href="{{ url_for('billing_proof', sid=s.id) }}" target="_blank" rel="noopener">view the screenshot</a>{% endif %}</p>
+  {% if s.status == 'Pending Verification' %}
+  <div class="mt-3 grid gap-6 lg:grid-cols-2">
+    <form method="post" action="{{ url_for('billing_verify', sid=s.id) }}" class="space-y-2">{{ csrf() }}<h3 class="font-semibold">I found this payment</h3>
+      <div><label class="label" for="received{{ s.id }}">Amount received (₹)</label><input class="field" id="received{{ s.id }}" name="received" inputmode="decimal" required placeholder="{{ s.amount_paise // 100 }}"></div>
+      <div><label class="label" for="paid{{ s.id }}">Date it reached you</label><input class="field" id="paid{{ s.id }}" name="paid_on" type="date" required></div>
+      <button class="btn">Verify and mark Paid</button></form>
+    <form method="post" action="{{ url_for('billing_reject', sid=s.id) }}" class="space-y-2">{{ csrf() }}<h3 class="font-semibold">I could not find it, or it is wrong</h3>
+      <div><label class="label" for="reason{{ s.id }}">Reason (the provider sees this)</label><input class="field" id="reason{{ s.id }}" name="reason" minlength="5" maxlength="300" required></div>
+      <button class="btn-secondary">Reject</button></form>
+  </div>
+  {% elif s.status == 'Verified' %}<p class="mt-2">Verified {{ s.reviewed_at|ist }} by {{ s.reviewer }}; payment dated {{ s.verified_paid_on }}.</p>
+  {% else %}<p class="mt-2">Rejected {{ s.reviewed_at|ist }} by {{ s.reviewer }}: {{ s.reject_reason }}</p>{% endif %}
+</section>
+{% else %}<p class="card mt-3 p-5 muted">Nothing here.</p>{% endfor %}
+{% if pages > 1 %}<p class="mt-3 text-sm">Page {{ page }} of {{ pages }}: {% if page > 1 %}<a class="link" href="{{ url_for('billing_payments', status=status, page=page - 1) }}">previous</a>{% endif %} {% if page < pages %}<a class="link" href="{{ url_for('billing_payments', status=status, page=page + 1) }}">next</a>{% endif %}</p>{% endif %}
+{% endblock %}

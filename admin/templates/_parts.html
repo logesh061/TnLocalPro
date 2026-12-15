@@ -1,11 +1,13 @@
-{% macro badge(status) %}<span class="badge {{ {'New':'badge-new','Completed':'badge-good','Approved':'badge-good','Rejected':'badge-bad','Declined':'badge-bad','Closed':'badge-off','Inactive':'badge-off'}.get(status, 'badge-mid') }}">{{ status }}</span>{% endmacro %}
+{% macro badge(status) %}<span class="badge {{ {'New':'badge-new','Prospect':'badge-new','Completed':'badge-good','Approved':'badge-good','Verified':'badge-good','Terms Agreed':'badge-good','Accepted':'badge-good','Rejected':'badge-bad','Declined':'badge-bad','Closed':'badge-off','Inactive':'badge-off','Not Started':'badge-off','Not Presented':'badge-off','Presented':'badge-mid','In Progress':'badge-mid'}.get(status, 'badge-mid') }}">{{ status }}</span>{% endmacro %}
+
+{% macro status_badge(status) %}<span class="badge {{ {'New':'badge-new','Contacted':'badge-mid','Qualified':'badge-good','Assigned':'badge-good','In Progress':'badge-mid','Completed':'badge-good','Closed':'badge-off','Rejected':'badge-bad','Unable to Reach':'badge-bad','On Hold':'badge-off'}.get(status, 'badge-mid') }}">{{ {'New': 'Verification Pending', 'Contacted': 'Contacting Customer'}.get(status, status) }}</span>{% endmacro %}
 
 {% macro enquiry_table(rows, word) %}
 <div class="card overflow-x-auto">
   <table class="table">
-    <thead><tr><th>Reference</th><th>Customer</th><th>City / district</th><th>Locality</th><th>Service</th><th>Submitted (IST)</th><th>Status</th></tr></thead>
+    <thead><tr><th>Reference</th><th>Customer</th><th>City / district</th><th>Locality</th><th>Service</th><th>Submitted (IST)</th><th>Status</th><th>Checks</th><th>Follow-up</th></tr></thead>
     <tbody>
-      {% for e, status in rows %}
+      {% for e, status, checks, follow_up in rows %}
       <tr>
         <td><a class="link font-mono" href="{{ url_for('enquiry_detail', reference=e.reference_number) }}">{{ e.reference_number }}</a></td>
         <td>{{ e.full_name }}<div class="muted">{{ e.mobile_number }}</div></td>
@@ -13,12 +15,16 @@
         <td>{{ e.area }}</td>
         <td>{{ word('service.' ~ e.service_category) }}<div class="muted">{{ word('work.' ~ e.work_type) }}</div></td>
         <td class="whitespace-nowrap">{{ e.submitted_at|ist }}</td>
-        <td>{{ badge(status) }}</td>
+        <td>{{ status_badge(status) }}</td>
+        <td class="whitespace-nowrap">{{ checks }} of 5</td>
+        <td class="whitespace-nowrap">{{ follow_up.strftime('%d %b %Y') if follow_up else '-' }}</td>
       </tr>
       {% else %}
-      <tr><td colspan="7" class="muted">No enquiries found.</td></tr>
+      <tr><td colspan="9" class="muted">No enquiries found.</td></tr>
       {% endfor %}
     </tbody>
   </table>
 </div>
 {% endmacro %}
+
+{% macro csrf() %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endmacro %}

@@ -69,6 +69,10 @@ def validate_enquiry(form, catalog: dict) -> tuple[dict, dict]:
         values["location_other"] = ""
         if values["location"] not in (localities or []):
             errors["location"] = "error.choose"
+        else:  # Where PIN codes are configured for this place, the PIN must be one of them.
+            allowed = catalog.get("pincodes", {}).get((values["district"], values["location"].lower()))
+            if allowed and values["pincode"] not in allowed:
+                errors["pincode"] = "error.pincode_area"
 
     work_types = catalog["work_types"].get(values["service_category"])
     if work_types is None:

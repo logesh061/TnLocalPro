@@ -1,10 +1,24 @@
 {% extends "base.html" %}
-{% from "_parts.html" import badge %}
+{% from "_parts.html" import badge, status_badge %}
 {% block title %}{{ e.reference_number }}{% endblock %}
 {% macro csrf() %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endmacro %}
 {% macro facts(items) %}<dl class="divide-y divide-slate-100">{% for label, value in items %}<div class="grid gap-1 py-2 sm:grid-cols-3"><dt class="muted">{{ label }}</dt><dd class="whitespace-pre-line break-words sm:col-span-2">{{ value or '-' }}</dd></div>{% endfor %}</dl>{% endmacro %}
 {% block content %}
-<div class="flex flex-wrap items-center gap-3"><h1 class="h1 font-mono">{{ e.reference_number }}</h1>{{ badge(status) }}</div>
+<div class="flex flex-wrap items-center gap-3"><h1 class="h1 font-mono">{{ e.reference_number }}</h1>{{ status_badge(status) }}</div>
+{% if dup.earlier or dup.later %}
+<div class="notice-warn mt-3" id="duplicates"><strong>Possible duplicate.</strong> This looks like the same job as another enquiry from the same mobile number. Neither enquiry can be qualified until an admin reviews the pair. Nothing is merged or deleted.
+  <ul class="mt-1 list-disc pl-5">
+  {% for other, other_status, review in dup.earlier + dup.later %}<li>{{ 'Earlier' if loop.index <= dup.earlier|length else 'Later' }} enquiry <a class="link font-mono" href="{{ url_for('enquiry_detail', reference=other.reference_number) }}">{{ other.reference_number }}</a> ({{ label(other_status) }}, submitted {{ other.submitted_at|ist }}).
+    {% if loop.index > dup.earlier|length or not e.confirmed_new_job %}{% elif e.confirmed_new_job %}The customer ticked "this is a different job" on the form.{% endif %}
+    {% if review %}Reviewed as <strong>{{ review.decision }}</strong> by {{ review.admin.username }} ({{ review.reviewed_at|ist }}): {{ review.reason }}{% if review.decision == 'Same job' %}. Reject one of the two; they cannot both be qualified.{% endif %}{% else %}<strong>Not reviewed.</strong>{% endif %}</li>{% endfor %}
+  </ul>
+  <form method="post" action="{{ url_for('enquiry_duplicate', reference=e.reference_number) }}" class="mt-3 grid gap-2 sm:grid-cols-2">{{ csrf() }}
+    <div><label class="label" for="duplicate_of">Review against</label><select class="field" id="duplicate_of" name="duplicate_of">{% for other, _, _ in dup.earlier + dup.later %}<option>{{ other.reference_number }}</option>{% endfor %}</select></div>
+    <div><label class="label" for="dup_decision">Decision</label><select class="field" id="dup_decision" name="decision"><option>Different job</option><option>Same job</option></select></div>
+    <div class="sm:col-span-2"><label class="label" for="dup_reason">Why? (for a different job: how the customer confirmed it)</label><input class="field" id="dup_reason" name="reason" minlength="10" maxlength="500" required></div>
+    <div><button class="btn-secondary">Record review</button> <span class="muted">The decision applies to both enquiries and is kept in the history.</span></div>
+  </form>
+</div>{% endif %}
 <div class="mt-4 grid gap-4 lg:grid-cols-3">
   <div class="space-y-4 lg:col-span-2">
     <section class="card p-5"><h2 class="h3">Customer</h2>
@@ -20,11 +34,68 @@
         <a href="{{ url_for('enquiry_image', reference=e.reference_number, image_id=image.id) }}" target="_blank" rel="noopener"><img class="aspect-square w-full rounded-lg border border-slate-200 object-cover" src="{{ url_for('enquiry_image', reference=e.reference_number, image_id=image.id) }}" alt="Customer photo {{ loop.index }}"></a>
         {% else %}<p class="muted">No photos.</p>{% endfor %}
       </div></section>
+
+    <section class="card p-5" id="contact"><h2 class="h3">Customer contact</h2>
+      <p class="muted">Record every call or message you make yourself. Nothing is called or sent from here.</p>
+      <form method="post" action="{{ url_for('enquiry_contact', reference=e.reference_number) }}" class="mt-3 grid gap-3 sm:grid-cols-2">{{ csrf() }}
+        <div><label class="label" for="attempted_at">When (IST)</label><input class="field" type="datetime-local" id="attempted_at" name="attempted_at" value="{{ now_ist }}" max="{{ now_ist }}" required></div>
+        <div><label class="label" for="method">Method</label><select class="field" id="method" name="method">{% for m in methods %}<option>{{ m }}</option>{% endfor %}</select></div>
+        <div><label class="label" for="outcome">Outcome</label><select class="field" id="outcome" name="outcome">{% for o in outcomes %}<option>{{ o }}</option>{% endfor %}</select></div>
+        <div><label class="label" for="next_follow_up_on">Next follow-up (needed for a callback)</label><input class="field" type="date" id="next_follow_up_on" name="next_follow_up_on" min="{{ today }}"></div>
+        <div class="sm:col-span-2"><label class="label" for="contact_notes">Notes (what the customer said)</label><textarea class="field" id="contact_notes" name="notes" maxlength="1000"></textarea></div>
+        <div><button class="btn">Record attempt</button></div>
+      </form>
+      <ul class="mt-4 space-y-2 text-sm">{% for c in contacts %}<li class="rounded-lg bg-slate-50 p-3"><strong>{{ c.outcome }}</strong> <span class="muted">· {{ c.method }} · {{ c.attempted_at|ist }}</span>
+        {% if c.notes %}<p class="whitespace-pre-line break-words">{{ c.notes }}</p>{% endif %}{% if c.next_follow_up_on %}<p class="muted">Follow-up: {{ c.next_follow_up_on.strftime('%d %b %Y') }}</p>{% endif %}
+        <p class="muted">Recorded {{ c.recorded_at|ist }} by {{ c.admin.username }}</p></li>{% else %}<li class="muted">No contact attempts yet.</li>{% endfor %}</ul>
+    </section>
+
+    {% set pj = project %}
+    <section class="card p-5" id="project"><h2 class="h3">Project details</h2>
+      <p class="muted">Pre-filled from what the customer entered (shown as "customer said"). Check it with them, correct it, and save. Leave anything unknown empty.</p>
+      <form method="post" action="{{ url_for('enquiry_project', reference=e.reference_number) }}" class="mt-3 grid gap-3 sm:grid-cols-2">{{ csrf() }}
+        {% set pt = pj.painting_type if pj else {'interior': 'Interior', 'exterior': 'Exterior'}.get(e.work_type, '') %}
+        <div><label class="label" for="painting_type">Painting type <span class="muted">(customer said: {{ word('work.' ~ e.work_type) }})</span></label><select class="field" id="painting_type" name="painting_type"><option value="">Not confirmed</option>{% for t in painting_types %}<option {{ 'selected' if pt == t }}>{{ t }}</option>{% endfor %}</select></div>
+        {% set wk = pj.work_kind if pj else ('Repainting' if e.work_type == 'repainting' else '') %}
+        <div><label class="label" for="work_kind">New painting or repainting</label><select class="field" id="work_kind" name="work_kind"><option value="">Not confirmed</option>{% for t in work_kinds %}<option {{ 'selected' if wk == t }}>{{ t }}</option>{% endfor %}</select></div>
+        {% set pp = pj.property_type if pj and pj.property_type else e.property_type %}
+        <div><label class="label" for="property_type">Property type</label><select class="field" id="property_type" name="property_type">{% for t in property_types %}<option value="{{ t }}" {{ 'selected' if pp == t }}>{{ word('property.' ~ t) }}</option>{% endfor %}</select></div>
+        <div><label class="label" for="approx_size_sqft">Approximate size (sq ft, optional)</label><input class="field" id="approx_size_sqft" name="approx_size_sqft" inputmode="numeric" maxlength="9" value="{{ pj.approx_size_sqft if pj and pj.approx_size_sqft is not none }}"></div>
+        <div><label class="label" for="rooms">Rooms (optional)</label><input class="field" id="rooms" name="rooms" inputmode="numeric" maxlength="3" value="{{ pj.rooms if pj and pj.rooms is not none }}"></div>
+        <div><label class="label" for="floors">Floors (optional)</label><input class="field" id="floors" name="floors" inputmode="numeric" maxlength="2" value="{{ pj.floors if pj and pj.floors is not none }}"></div>
+        <div><label class="label" for="expected_start">Expected start <span class="muted">(customer said: {{ e.preferred_date }})</span></label><input class="field" type="date" id="expected_start" name="expected_start" value="{{ pj.expected_start.isoformat() if pj and pj.expected_start else (e.preferred_date if not pj) }}"></div>
+        <div><label class="label" for="confirmed_locality">Locality confirmed with customer <span class="muted">(form: {{ e.location }})</span></label><input class="field" id="confirmed_locality" name="confirmed_locality" maxlength="120" value="{{ pj.confirmed_locality if pj and pj.confirmed_locality }}" placeholder="{{ e.location }}"></div>
+        <div><label class="label" for="confirmed_pincode">PIN code confirmed <span class="muted">(form: {{ e.pincode }})</span></label><input class="field" id="confirmed_pincode" name="confirmed_pincode" maxlength="6" inputmode="numeric" value="{{ pj.confirmed_pincode if pj and pj.confirmed_pincode }}" placeholder="{{ e.pincode }}"></div>
+        <div class="sm:col-span-2"><label class="label" for="additional_requirements">Additional requirements</label><textarea class="field" id="additional_requirements" name="additional_requirements" maxlength="1000">{{ pj.additional_requirements if pj and pj.additional_requirements }}</textarea></div>
+        <div><button class="btn">Save project details</button>{% if pj and pj.reviewed_at %}<span class="muted ml-2">Reviewed {{ pj.reviewed_at|ist }}</span>{% endif %}</div>
+      </form></section>
+
+    <section class="card p-5" id="verification"><h2 class="h3">Verification checklist</h2>
+      <p class="muted">Supported area: {{ area }}. Tick an item only after you have actually checked it, and write how.</p>
+      <div class="mt-3 space-y-3">
+        <div class="rounded-lg border border-slate-200 p-3"><strong>Customer mobile number is OTP verified</strong>
+          <p class="mt-1 text-sm">{% if e.otp_verified_at %}{{ badge('Verified') }} Verified by one-time code on {{ e.otp_verified_at|ist }}. This is read from the record; it is not ticked by hand and does not qualify the enquiry on its own.{% else %}{{ badge('Rejected') }} No OTP verification time is recorded for this enquiry.{% endif %}</p></div>
+        <form method="post" action="{{ url_for('enquiry_checks', reference=e.reference_number) }}" class="space-y-3">{{ csrf() }}
+          {% for key, text, row, problem in checklist %}
+          <div class="rounded-lg border border-slate-200 p-3">
+            <label class="check font-medium"><input type="checkbox" name="check_{{ key }}" value="yes" {{ 'checked' if row and row.done }} {{ 'disabled' if problem and not (row and row.done) }}> {{ text }}</label>
+            {% if problem and not (row and row.done) %}<p class="muted mt-1">{{ problem }}</p>{% endif %}
+            <label class="sr-only" for="evidence_{{ key }}">Evidence for {{ text }}</label>
+            <input class="field mt-2" id="evidence_{{ key }}" name="evidence_{{ key }}" maxlength="500" placeholder="How did you confirm this?" value="{{ row.evidence if row and row.done }}">
+            {% if row and row.done %}<p class="muted mt-1">Confirmed {{ row.checked_at|ist }} by {{ row.admin.username }}</p>{% endif %}
+          </div>{% endfor %}
+          <button class="btn">Save checklist</button>
+        </form>
+        <div class="rounded-lg border border-slate-200 p-3"><strong>Customer has explicitly consented to share their details with a suitable painter</strong>
+          <p class="mt-1 text-sm">{% if consent_problem %}{{ badge('Rejected') }} {{ consent_problem }}{% else %}{{ badge('Verified') }} Recorded by the customer on the website, wording version {{ e.consent.consent_version }}. This is read from the record; an admin cannot create or edit it.{% endif %}</p></div>
+      </div></section>
+
     <section class="card p-5"><h2 class="h3">Submission and consent</h2>
       {{ facts([('Submitted (IST)', e.submitted_at|ist), ('Language', 'Tamil' if e.language == 'ta' else 'English'),
                 ('Mobile verification', 'OTP verified ' ~ (verification.verified_at|ist) if verification else 'Required at submission; detailed record no longer stored'),
                 ('Consent', 'Recorded ' ~ (e.consent.consent_timestamp|ist) if e.consent else 'NOT RECORDED'),
                 ('Consent version', e.consent.consent_version if e.consent else None),
+                ('Consent source', 'Website form' if e.consent and e.consent.source == 'website_form' else (e.consent.source if e.consent else None)),
                 ('Consent wording', e.consent.consent_text if e.consent else None),
                 ('Ad source', e.campaign_source), ('Ad medium', e.campaign_medium), ('Campaign', e.campaign_name),
                 ('Ad content', e.campaign_content), ('Facebook click ID', e.fbclid)]) }}</section>
@@ -32,13 +103,73 @@
 
   <div class="space-y-4">
     <section class="card p-5"><h2 class="h3">Status</h2>
+      {% if statuses %}
       <form method="post" action="{{ url_for('change_status', reference=e.reference_number) }}" class="flex gap-2">{{ csrf() }}
-        <label class="sr-only" for="status">Status</label>
-        <select class="field" id="status" name="status">{% for s in statuses %}<option {{ 'selected' if s == status }}>{{ s }}</option>{% endfor %}</select>
-        <button class="btn">Save</button></form>
+        <label class="sr-only" for="status">Move to</label>
+        <select class="field" id="status" name="status">{% for s in statuses %}<option>{{ s }}</option>{% endfor %}</select>
+        <button class="btn">Move</button></form>
+      {% else %}<p class="muted">No manual status change is available from {{ status }}.{% if status in ('Assigned', 'In Progress') and current %} To undo the assignment, cancel it below.{% endif %}</p>{% endif %}
       {% if status in ('Assigned', 'In Progress') and not current %}<p class="notice-warn mt-3">No provider is currently assigned.</p>{% endif %}
       <ul class="mt-3 space-y-2 text-sm">{% for c in changes %}<li>{{ c.previous_status }} → <strong>{{ c.new_status }}</strong><div class="muted">{{ c.changed_at|ist }} by {{ c.admin.username }}</div></li>{% endfor %}</ul>
     </section>
+
+    <section class="card p-5"><h2 class="h3">Submission and consent</h2>
+      {{ facts([('Submitted (IST)', e.submitted_at|ist), ('Language', 'Tamil' if e.language == 'ta' else 'English'),
+                ('Mobile verification', 'OTP verified ' ~ (verification.verified_at|ist) if verification else 'Required at submission; detailed record no longer stored'),
+                ('Consent', 'Recorded ' ~ (e.consent.consent_timestamp|ist) if e.consent else 'NOT RECORDED'),
+                ('Consent version', e.consent.consent_version if e.consent else None),
+                ('Consent source', ('Website form' if e.consent.source == 'website_form' else e.consent.source) if e.consent else None),
+                ('Consent wording', e.consent.consent_text if e.consent else None),
+                ('Ad source', e.campaign_source), ('Ad medium', e.campaign_medium), ('Campaign', e.campaign_name),
+                ('Ad content', e.campaign_content), ('Facebook click ID', e.fbclid)]) }}
+      {% if placeholder_consent %}<p class="notice-warn mt-3">This consent names a placeholder brand. Treat it as test data: it can never be used to qualify or share.</p>{% endif %}
+      {% if e.consent and not withdrawn %}
+      <details class="mt-3 text-sm"><summary class="cursor-pointer">The customer withdrew their consent</summary>
+        <form method="post" action="{{ url_for('enquiry_consent_withdrawal', reference=e.reference_number) }}" class="mt-2 space-y-2">{{ csrf() }}
+          <label class="check"><input type="checkbox" name="customer_withdrew" value="yes"> The customer told me they withdraw consent to share their details.</label>
+          <label class="label" for="withdraw_reason">How and when did they say so?</label><input class="field" id="withdraw_reason" name="reason" minlength="10" maxlength="500">
+          <button class="btn-secondary">Record withdrawal</button>
+          <p class="muted">This cannot be undone here. Consent can only be given again by the customer on the website.</p></form></details>{% endif %}
+    </section>
+  </div>
+
+  <div class="space-y-4">
+    <section class="card p-5" id="status"><h2 class="h3">Status and qualification</h2>
+      <p>{{ status_badge(status) }}{% if reason %}<span class="muted ml-2">{{ reason }}</span>{% endif %}</p>
+      {% if status == 'Qualified' %}<p class="notice-ok mt-3">Qualified. Every rule holds. It can now be given to a painter in the next phase; nothing has been shared with anyone.</p>
+      {% endif %}
+      {% if status != 'Qualified' and can_qualify %}
+        {% if qualification_problems %}<div class="notice-warn mt-3"><strong>Before this can be Qualified:</strong><ul class="mt-1 list-disc pl-5">{% for item in qualification_problems %}<li>{{ item }}</li>{% endfor %}</ul></div>
+        {% else %}
+        <form method="post" action="{{ url_for('enquiry_qualify', reference=e.reference_number) }}" class="mt-3 space-y-2">{{ csrf() }}
+          <p class="notice-ok">Everything is in place.</p>
+          <label class="check"><input type="checkbox" name="confirm_qualify" value="yes"> I have spoken to the customer and checked the details, consent and checklist.</label>
+          <input class="field" name="note" maxlength="500" placeholder="Note (optional)" aria-label="Qualification note">
+          <button class="btn">Qualify enquiry</button></form>{% endif %}
+      {% elif status == 'Qualified' and qualification_problems %}<div class="notice-error mt-3">No longer meets the rules: {{ qualification_problems|join(' ') }}</div>{% endif %}
+      {% if statuses %}
+      <form method="post" action="{{ url_for('change_status', reference=e.reference_number) }}" class="mt-4 space-y-2">{{ csrf() }}
+        <label class="label" for="status_move">Move to</label>
+        <select class="field" id="status_move" name="status">{% for s in statuses %}<option value="{{ s }}">{{ label(s) }}</option>{% endfor %}</select>
+        <label class="label" for="status_reason">Reason (needed to reject, hold, mark unable to reach, reopen or withdraw)</label>
+        <input class="field" id="status_reason" name="reason" maxlength="500">
+        <button class="btn-secondary">Move</button></form>
+      {% else %}<p class="muted mt-3">No manual status change is available from {{ label(status) }}.{% if status in ('Assigned', 'In Progress') and current %} To undo the assignment, cancel it below.{% endif %}</p>{% endif %}
+      {% if status in ('Assigned', 'In Progress') and not current %}<p class="notice-warn mt-3">No provider is currently assigned.</p>{% endif %}
+    </section>
+
+    <section class="card p-5" id="follow-up"><h2 class="h3">Follow-up</h2>
+      <p>{% if follow_up %}Due <strong class="{{ 'text-red-700' if follow_up.isoformat() <= today }}">{{ follow_up.strftime('%d %b %Y') }}</strong>{% else %}<span class="muted">None scheduled.</span>{% endif %}</p>
+      <form method="post" action="{{ url_for('enquiry_follow_up', reference=e.reference_number) }}" class="mt-2 space-y-2">{{ csrf() }}
+        <label class="label" for="follow_up_on">Follow-up date (empty clears it)</label><input class="field" type="date" id="follow_up_on" name="follow_up_on" min="{{ today }}" value="{{ follow_up.isoformat() if follow_up }}">
+        <input class="field" name="reason" maxlength="300" placeholder="Reason (optional)" aria-label="Follow-up reason">
+        <button class="btn-secondary">Save follow-up</button></form></section>
+
+    <section class="card p-5" id="lead-distribution"><h2 class="h3">Lead distribution</h2>
+      {% if lead %}<p>State: <strong>{{ lead.state }}</strong>{% if lead.state_reason %} <span class="muted">({{ lead.state_reason }})</span>{% endif %} <span class="muted">round {{ lead.round }}</span></p>
+      {% elif status == 'Qualified' %}<p class="muted">Not offered to providers yet.</p>
+      {% else %}<p class="muted">Offered to providers only once the enquiry is Qualified.</p>{% endif %}
+      <p class="mt-2"><a class="link" href="{{ url_for('lead_detail', reference=e.reference_number) }}">Open the full distribution history</a></p></section>
 
     <section class="card p-5" id="assignment"><h2 class="h3">Provider assignment</h2>
       {% if consent_problem %}
@@ -55,7 +186,9 @@
           <button class="btn-secondary">Cancel assignment</button></form>
         <hr class="my-4">
       {% endif %}
-      {% if not consent_problem %}
+      {% if enquiry_problem %}<p class="notice-error">Assignment is blocked. {{ enquiry_problem }}</p>{% endif %}
+      <p class="muted">An assignment you make here is not billed: only a lead the customer approved through the lead process is.</p>
+      {% if not consent_problem and not enquiry_problem %}
         {% if eligible %}
         <form method="post" action="{{ url_for('assign', reference=e.reference_number) }}" class="space-y-3">{{ csrf() }}
           <div><label class="label" for="provider_id">{{ 'Reassign to' if current else 'Assign to' }}</label>
@@ -85,6 +218,8 @@
         <button class="btn">Add note</button></form>
       <ul class="mt-3 space-y-3">{% for n in notes %}<li class="rounded-lg bg-slate-50 p-3"><p class="whitespace-pre-line break-words">{{ n.body }}</p><p class="muted mt-1">{{ n.created_at|ist }} by {{ n.admin.username }}</p></li>{% endfor %}</ul>
     </section>
+    <section class="card p-5" id="history"><h2 class="h3">Activity history</h2>
+      <ul class="space-y-2 text-sm">{% for ev in events %}<li class="break-words">{{ ev.summary }}{% if ev.reason %}<div>{{ ev.reason }}</div>{% endif %}<div class="muted">{{ ev.created_at|ist }} by {{ ev.admin.username }}</div></li>{% else %}<li class="muted">No recorded activity yet.</li>{% endfor %}</ul></section>
   </div>
 </div>
 {% endblock %}

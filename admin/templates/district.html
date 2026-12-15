@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% from "_parts.html" import csrf with context %}
+{% block title %}{{ d.name }}{% endblock %}
+{% block content %}
+<p><a class="link" href="{{ url_for('coverage_page') }}">&larr; All districts</a></p>
+<h1 class="h1">{{ d.name }} <span class="badge {{ 'badge-good' if d.active else 'badge-off' }}">{{ 'On' if d.active else 'Off' }}</span></h1>
+<div class="mt-3 grid gap-4 lg:grid-cols-2">
+  <form method="post" action="{{ url_for('district_edit', code=d.code) }}" class="card space-y-3 p-4">{{ csrf() }}
+    <h2 class="h3">District details</h2>
+    <p class="muted">Code <span class="font-mono">{{ d.code }}</span> never changes.</p>
+    <div><label class="label" for="name">Name</label><input class="field" id="name" name="name" maxlength="80" value="{{ d.name }}" required></div>
+    <div><label class="label" for="state">State</label><input class="field" id="state" name="state" maxlength="80" value="{{ d.state }}"></div>
+    <button class="btn">Save</button></form>
+  <form method="post" action="{{ url_for('district_active', code=d.code) }}" class="card space-y-3 p-4">{{ csrf() }}
+    <h2 class="h3">Availability</h2>
+    <p>Customers {{ 'can' if d.active else 'cannot' }} choose this district now.</p>
+    <input type="hidden" name="active" value="{{ '' if d.active else 'yes' }}">
+    <button class="btn-secondary">{{ 'Switch off' if d.active else 'Switch on' }}</button></form>
+</div>
+<h2 class="h2">Places</h2>
+<div class="card overflow-x-auto"><table class="table">
+  <thead><tr><th>Place</th><th>Code</th><th>PIN codes (empty = any)</th><th>Used by</th><th>Edit</th><th>Status</th></tr></thead>
+  <tbody>{% for p in places %}<tr>
+    <td colspan="1">{{ p.name }}<div class="muted">{{ p.kind }}</div></td><td class="font-mono">{{ p.code }}</td>
+    <td>{{ p.pins|join(', ') or '-' }}</td><td>{{ p.enquiries }} enquiries, {{ p.providers }} providers</td>
+    <td><form method="post" action="{{ url_for('location_edit', code=p.code) }}" class="flex flex-wrap gap-1">{{ csrf() }}
+      <label class="sr-only" for="n-{{ p.id }}">Name</label><input class="field w-40" id="n-{{ p.id }}" name="name" value="{{ p.name }}" maxlength="120">
+      <label class="sr-only" for="k-{{ p.id }}">Type</label><select class="field w-28" id="k-{{ p.id }}" name="kind">{% for k in kinds %}<option {{ 'selected' if k == p.kind }}>{{ k }}</option>{% endfor %}</select>
+      <label class="sr-only" for="p-{{ p.id }}">PIN codes</label><input class="field w-40" id="p-{{ p.id }}" name="pincodes" value="{{ p.pins|join(', ') }}" placeholder="641664, 641665">
+      <button class="btn-secondary">Save</button></form></td>
+    <td><form method="post" action="{{ url_for('location_active', code=p.code) }}">{{ csrf() }}<input type="hidden" name="active" value="{{ '' if p.active else 'yes' }}">
+      <button class="btn-secondary">{{ 'On → Off' if p.active else 'Off → On' }}</button></form></td></tr>{% endfor %}</tbody></table></div>
+<form method="post" action="{{ url_for('location_add', code=d.code) }}" class="card mt-4 grid gap-3 p-4 sm:grid-cols-5">{{ csrf() }}
+  <h2 class="h3 sm:col-span-5">Add a city, town or locality</h2>
+  <div><label class="label" for="pname">Name</label><input class="field" id="pname" name="name" maxlength="120" required></div>
+  <div><label class="label" for="pkind">Type</label><select class="field" id="pkind" name="kind">{% for k in kinds %}<option {{ 'selected' if k == 'locality' }}>{{ k }}</option>{% endfor %}</select></div>
+  <div><label class="label" for="ppins">PIN codes (optional, comma separated)</label><input class="field" id="ppins" name="pincodes"></div>
+  <label class="check self-end"><input type="checkbox" name="active" value="yes"> Switch on now</label>
+  <div class="flex items-end"><button class="btn">Add</button></div>
+</form>
+{% endblock %}

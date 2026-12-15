@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% from "_billing.html" import pay_badge, tabs %}
+{% block title %}Billing records{% endblock %}
+{% block content %}
+<h1 class="h1">Billing records</h1>
+{{ tabs('records') }}
+<form method="get" class="card mt-3 flex flex-wrap items-end gap-3 p-4">
+  <div><label class="label" for="provider">Provider</label><select class="field" id="provider" name="provider"><option value="">All</option>{% for id, name in names %}<option value="{{ id }}" {{ 'selected' if f.provider == id|string }}>{{ name }}</option>{% endfor %}</select></div>
+  <div><label class="label" for="status">Payment status</label><select class="field" id="status" name="status"><option value="">All</option>{% for s in statuses %}<option {{ 'selected' if f.status == s }}>{{ s }}</option>{% endfor %}</select></div>
+  <div><label class="label" for="from">Billed from (IST)</label><input class="field" id="from" name="from" type="date" value="{{ f.date_from }}"></div>
+  <div><label class="label" for="to">to</label><input class="field" id="to" name="to" type="date" value="{{ f.date_to }}"></div>
+  <button class="btn">Filter</button></form>
+<p class="muted mt-3">{{ total }} record(s).</p>
+<div class="card mt-2 overflow-x-auto"><table class="table"><thead><tr><th>Billing ref</th><th>Billed (IST)</th><th>Provider</th><th>Lead #</th><th>Enquiry</th><th>Charge</th><th>Status</th></tr></thead><tbody>
+{% for r in rows %}<tr><td><a class="link font-mono" href="{{ url_for('billing_record', reference=r.reference) }}">{{ r.reference }}</a></td><td class="whitespace-nowrap">{{ r.billed_at|ist }}</td>
+  <td><a class="link" href="{{ url_for('billing_provider', ident=r.provider_id) }}">{{ r.provider_name }}</a></td><td>{{ r.sequence_no }}</td>
+  <td><a class="link font-mono" href="{{ url_for('enquiry_detail', reference=r.enquiry_reference) }}">{{ r.enquiry_reference }}</a></td>
+  <td>{{ 'Free' if r.charge_type == 'Free' else r.amount_paise|rupees }}</td><td>{{ pay_badge(r.payment_status) }}{% if r.dispute_status %} <span class="muted">dispute {{ r.dispute_status|lower }}</span>{% endif %}</td></tr>
+{% else %}<tr><td colspan="7" class="muted">Nothing matches.</td></tr>{% endfor %}</tbody></table></div>
+{% if pages > 1 %}<p class="mt-3 text-sm">Page {{ page }} of {{ pages }}: {% if page > 1 %}<a class="link" href="{{ url_for('billing_records', provider=f.provider, status=f.status, **{'from': f.date_from, 'to': f.date_to, 'page': page - 1}) }}">previous</a>{% endif %} {% if page < pages %}<a class="link" href="{{ url_for('billing_records', provider=f.provider, status=f.status, **{'from': f.date_from, 'to': f.date_to, 'page': page + 1}) }}">next</a>{% endif %}</p>{% endif %}
+{% endblock %}

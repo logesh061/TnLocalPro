@@ -19,7 +19,7 @@ from .conftest import BASE, PASSWORD, Admin, provider_form
 
 def test_every_route_requires_login(app, anonymous, submit):
     reference = submit(images=1)
-    values = {"reference": reference, "image_id": 1, "ident": 1}
+    values = {"reference": reference, "image_id": 1, "ident": 1, "code": "CBE", "work_type": "interior", "sid": 1, "did": 1, "aid": 1}
     checked = 0
     for rule in app.url_map.iter_rules():
         if rule.endpoint in ("static", "login"):
@@ -79,7 +79,7 @@ def test_login_rate_limit(anonymous):
 def test_password_is_hashed_and_never_logged(app, anonymous, rows, caplog):
     caplog.set_level(logging.DEBUG)
     anonymous.login()
-    [user] = rows(AdminUser)
+    [user] = [u for u in rows(AdminUser) if u.username != "@system"]
     assert user.password_hash.startswith("scrypt:") and PASSWORD not in user.password_hash
     assert PASSWORD not in caplog.text
 
@@ -116,7 +116,7 @@ def test_headers_and_host(app, admin):
     assert app.test_client().get("/login", base_url="http://192.168.1.10:8781").status_code == 403
 
 
-def test_list_search_filters_and_order(admin, submit):
+def test_list_search_filters_and_order(admin, submit, plumbing):
     first = submit(full_name="Anand Kumar")
     second = submit(full_name="Bala", district="Tiruppur", location="Palladam",
                     service_category="plumbing", work_type="leak", mobile_number="9111122222")
@@ -150,7 +150,7 @@ def test_pagination_and_overview(admin, submit, monkeypatch):
     assert references[0] in last and references[2] not in last
     assert "Page 2 of 2" in admin.post("/enquiries", {"page": "99"}).get_data(as_text=True)
     overview = admin.text("/")
-    assert re.search(r"Total</span><strong>3<", overview) and re.search(r"New</span><strong>3<", overview)
+    assert re.search(r"Total</span><strong>3<", overview) and re.search(r"Verification pending</span><strong>3<", overview)
 
 
 def test_drafts_are_not_shown(admin, website, rows):
@@ -183,11 +183,11 @@ def test_photos_need_login_and_ownership(admin, app, submit, settings):
 
 def test_status_history_is_kept_and_append_only(admin, submit, rows, app):
     reference = submit()
-    for status in ("Contacted", "Contacted", "Qualified"):
-        admin.post(f"/enquiries/{reference}/status", {"status": status})
+    for status in ("Contacted", "Contacted", "On Hold"):
+        admin.post(f"/enquiries/{reference}/status", {"status": status, "reason": "Customer asked to wait"})
     admin.post(f"/enquiries/{reference}/status", {"status": "Bogus"})
     assert [(c.previous_status, c.new_status, c.admin_id) for c in rows(StatusChange)] == [
-        ("New", "Contacted", 1), ("Contacted", "Qualified", 1)]
+        ("New", "Contacted", 1), ("Contacted", "On Hold", 1)]
     for statement in ("DELETE FROM enquiry_status_history", "UPDATE enquiry_status_history SET new_status='New'"):
         with pytest.raises(IntegrityError), Session(app.extensions["engine"]) as db:
             db.execute(text(statement))
@@ -205,27 +205,22 @@ def test_notes_have_author_and_stay_private(admin, submit, rows, website):
     assert "Call after" not in public.get_data(as_text=True)
 
 
-def test_provider_create_edit_and_approval_rules(admin, provider, rows):
-    for changes in ({"agreement_confirmed": ""}, {"evidence": "ok"}, {"mobile_number": "123"},
-                    {"services": []}, {"district": "Chennai"}, {"pincode": "12"}, {"name": ""},
-                    {"agreement_state": "Whatever"}):
+def test_provider_create_and_edit_basics(admin, provider, rows):
+    for changes in ({"mobile_number": "123"}, {"services": []}, {"district": "Chennai"},
+                    {"pincode": "12"}, {"name": ""}, {"business_address": ""}):
         assert admin.post("/providers/new", provider_form(**changes)).status_code == 422, changes
     assert rows(Provider) == []
-    ident = provider(agreement_state="Interested", agreement_confirmed="", evidence="")
+    ident = provider(stage="Interested")
     assert admin.post("/providers/new", provider_form()).status_code == 422  # Duplicate mobile.
-    assert admin.post(f"/providers/{ident}", provider_form(agreement_confirmed="")).status_code == 422
-    assert rows(Provider)[0].agreement_state == "Interested"
-    assert admin.post(f"/providers/{ident}", provider_form()).status_code == 303
-    plain = {"agreement_confirmed": "", "evidence": ""}
-    assert admin.post(f"/providers/{ident}", provider_form(name="Renamed", **plain)).status_code == 303
-    # A different phone number needs the agreement recorded again.
-    assert admin.post(f"/providers/{ident}",
-                      provider_form(mobile_number="9000000009", **plain)).status_code == 422
-    assert [h.new_state for h in rows(AgreementChange)] == ["Interested", "Approved"]
+    assert admin.post(f"/providers/{ident}", provider_form(name="Renamed")).status_code == 303
+    assert rows(Provider)[0].name == "Renamed" and rows(Provider)[0].onboarding_status == "Interested"
     assert "Renamed" in admin.text("/providers")
 
 
 def assign(admin, reference, ident, **extra):
+    """Qualify the enquiry first (only a Qualified enquiry can be assigned), then assign."""
+    from .conftest import qualify
+    qualify(admin, reference)
     admin.post(f"/enquiries/{reference}/assign", {"provider_id": str(ident), **extra})
 
 
@@ -243,9 +238,9 @@ def test_assignment_succeeds_and_records_who_when_and_consent(admin, submit, pro
 
 
 @pytest.mark.parametrize("changes,reason", [
-    ({"agreement_state": "Interested"}, "not approved"), ({"agreement_state": "Inactive"}, "not approved"),
-    ({"agreement_state": "Declined"}, "not approved"), ({"services": "plumbing"}, "does not offer"),
-    ({"district": "Tiruppur", "locality": "Palladam"}, "different district")])
+    ({"agreement_state": "Interested"}, "not approved"), ({"is_active": "no", "active_reason": "On leave"}, "inactive"),
+    ({"agreement_state": "Declined"}, "rejected"),
+    ({"district": "Tiruppur", "locality": "Palladam", "localities": ["TPR-palladam"]}, "does not cover any place")])
 def test_assignment_blocked_for_unsuitable_providers(admin, submit, provider, rows, changes, reason):
     reference, ident = submit(), provider(**changes)
     assign(admin, reference, ident, confirm_area="yes")
@@ -259,15 +254,17 @@ def test_assignment_blocked_without_consent(admin, submit, provider, rows, app, 
         if breakage == "missing":
             db.execute(delete(EnquiryConsent))
         else:
+            db.execute(text("DROP TRIGGER consent_no_update"))  # Simulate corrupted data.
             db.query(EnquiryConsent).one().consent_version = "other-v9"
         db.commit()
     assert "Assignment is blocked" in admin.text(f"/enquiries/{reference}")
     assign(admin, reference, ident)
-    assert rows(Assignment) == [] and rows(Workflow) == []
+    assert rows(Assignment) == []        # It cannot even be qualified without a valid consent.
+    assert all(w.status != "Qualified" for w in rows(Workflow))
 
 
 def test_locality_mismatch_needs_confirmation(admin, submit, provider, rows):
-    reference, ident = submit(), provider(locality="Singanallur", pincode="641005")
+    reference, ident = submit(), provider(localities=["CBE-singanallur", "TPR-palladam"])
     assign(admin, reference, ident)
     assert rows(Assignment) == []
     assign(admin, reference, ident, confirm_area="yes")
@@ -313,7 +310,7 @@ def test_upgrade_from_phase_one_keeps_data_and_backs_up(tmp_path):
     with sqlite3.connect(path) as c:
         c.execute("INSERT INTO rate_events (key_hash, created_at) VALUES ('k', '2026-01-01')")
     c.close()
-    assert database.migrate(path) == 2
+    assert database.migrate(path) == 9
     [copy] = (tmp_path / "backups").iterdir()
     with sqlite3.connect(copy) as c:
         assert c.execute("PRAGMA user_version").fetchone()[0] == 1
@@ -329,7 +326,8 @@ def test_admin_never_uses_the_scraped_database(settings):
     with pytest.raises(ValueError):
         create_app(replace(settings, db_path=PROJECT_ROOT / "data" / "tnscrap.db"))
     for path in (PROJECT_ROOT / "admin").rglob("*.py"):
-        if "tests" not in path.parts and path.name != "app.py":
+        # Only backup/restore (and the settings and routes that feed it) may know the file.
+        if "tests" not in path.parts and path.name not in ("app.py", "config.py", "transfer.py"):
             assert "tnscrap" not in path.read_text().lower(), path
 
 
@@ -338,7 +336,7 @@ def test_no_password_mode_is_opt_in(settings, submit, rows, app):
     from admin.app import create_app
     assert settings.no_password is False
     reference = submit()
-    open_app = create_app(replace(settings, no_password=True))
+    open_app = create_app(replace(settings, no_password=True, env="development"))
     visitor = Admin(open_app)
     assert reference in visitor.text("/enquiries") and "No password mode" in visitor.text("/")
     assert visitor.get("/login").headers["Location"] == "/"

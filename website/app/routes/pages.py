@@ -1,12 +1,18 @@
 """Public pages, language switch and campaign attribution."""
-from flask import (Blueprint, current_app, redirect, render_template, request, send_from_directory,
+import re
+
+from flask import (Blueprint, abort, current_app, redirect, render_template, request, send_from_directory,
                    session)
 
-from website.app.services import i18n
+from website.app.services import catalog, i18n
 from website.app.services.enquiries import ATTRIBUTION
 
 bp = Blueprint("pages", __name__)
-SERVICES = ("painting", "plumbing")
+
+
+def _db():
+    from website.app.routes.enquiry import get_db
+    return get_db()
 
 
 @bp.before_app_request
@@ -24,14 +30,16 @@ def remember_visit():
 
 @bp.get("/")
 def home():
-    return render_template("home.html")
+    return render_template("home.html", services=list(catalog.configured(_db())["work_types"]))
 
 
 @bp.get("/painting", defaults={"service": "painting"})
 @bp.get("/plumbing", defaults={"service": "plumbing"})
 def landing(service):
-    return render_template("service.html", service=service,
-                           work_types=current_app.extensions["catalog"]["work_types"][service])
+    work_types = catalog.configured(_db())["work_types"].get(service)
+    if work_types is None:  # Not switched on (yet).
+        abort(404)
+    return render_template("service.html", service=service, work_types=work_types)
 
 
 @bp.get("/privacy", defaults={"page": "privacy"})
@@ -54,6 +62,9 @@ def language():
     allowed = {"/", "/painting", "/plumbing", "/privacy", "/terms", "/enquiry",
                "/enquiry/verify", "/enquiry/consent", "/enquiry/done"}
     path = target.split("?", 1)[0]
-    if path == "/enquiry" and request.form.get("service") in SERVICES:
+    if re.fullmatch(r"/lead-consent/\d{1,11}\.[0-9a-f]{40}", path):
+        return redirect(path, code=303)  # The customer's private page: back to the same link.
+    
+    if path == "/enquiry" and request.form.get("service") in catalog.configured(_db())["work_types"]:
         return redirect(f"/enquiry?service={request.form['service']}")
     return redirect(path if path in allowed else "/", code=303)

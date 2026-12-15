@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Your leads{% endblock %}
+{% block content %}
+<div class="wrap max-w-3xl py-8">
+  <div class="flex items-center justify-between gap-4">
+    <h1 class="text-2xl font-extrabold">Leads for {{ provider.name }}</h1>
+    <form method="post" action="{{ url_for('provider.logout') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn-secondary">Sign out</button></form>
+  </div>
+  <p class="mt-2"><a class="link" href="{{ url_for('provider.billing_page') }}">Billing</a></p>
+  {% if reminder.restricted %}<p class="notice-warn mt-3">Claiming new leads is paused on your account: {{ reminder.restricted_reason }}. Open Billing for details.</p>{% endif %}
+  {% if reminder.outstanding %}<p class="{{ 'notice-warn' if reminder.overdue else 'notice-ok' }} mt-3">{% if reminder.overdue %}Payment reminder: {% endif %}You have {{ reminder.outstanding|rupees }} outstanding{% if reminder.overdue %} for more than {{ reminder.days }} days{% endif %}. <a class="link" href="{{ url_for('provider.billing_page') }}">View billing and pay</a>.</p>{% endif %}
+  <p class="hint mt-2">Leads are offered to every matching provider. The first to claim one is asked to wait while we get the customer's permission. Customer details are shown only after the customer agrees.</p>
+  {% for kind, message in get_flashed_messages(with_categories=true) %}<p class="{{ 'notice-error' if kind == 'error' else 'notice-ok' }} mt-4" role="alert">{{ message }}</p>{% endfor %}
+  <div class="mt-5 space-y-3">
+  {% for item in leads %}
+    <a class="card block p-4" href="{{ url_for('provider.lead', rid=item.id) }}">
+      <div class="flex flex-wrap items-baseline justify-between gap-2">
+        <strong>{{ item.service }} &middot; {{ item.locality }}, {{ item.district }}</strong>
+        <span class="text-slate-600">{{ 'Already claimed' if item.status == 'Lost to Another Provider' else item.status }}</span>
+      </div>
+      <p class="hint">{{ item.work_type }}{% if item.when %} &middot; offered {{ item.when.strftime('%d %b %Y %H:%M') }} UTC{% endif %}{% if item.can_claim %} &middot; <strong>open to claim</strong>{% endif %}</p>
+    </a>
+  {% else %}<p class="card p-6 text-slate-600">No leads yet. When a customer's enquiry matching your service and area is ready, it appears here.</p>{% endfor %}
+  </div>
+</div>
+{% endblock %}

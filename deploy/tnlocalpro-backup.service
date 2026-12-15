@@ -1,0 +1,9 @@
+[Unit]
+Description=TnLocalPro customer database and photo backup
+
+[Service]
+Type=oneshot
+WorkingDirectory=/home/developer/TnScrap
+ExecStart=/usr/bin/python3 -m website.backup
+ExecStartPost=/usr/bin/python3 -m website.backup --check
+UMask=0077

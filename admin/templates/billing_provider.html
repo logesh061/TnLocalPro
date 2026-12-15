@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% from "_billing.html" import pay_badge, tabs %}
+{% from "_parts.html" import csrf with context %}
+{% block title %}Billing: {{ p.name }}{% endblock %}
+{% block content %}
+<p><a class="link" href="{{ url_for('billing_page') }}">&larr; Billing</a> &middot; <a class="link" href="{{ url_for('provider_detail', ident=p.id) }}">Provider profile</a></p>
+<h1 class="h1">Billing for {{ p.name }}</h1>
+<section class="card mt-3 p-5" id="terms"><h2 class="h3">Pricing terms</h2>
+  <p>Terms in force: first {{ cfg.free_leads }} valid leads free, then {{ cfg.price_paise|rupees }} each.
+  {% if terms.accepted %}<span class="badge badge-good">Accepted</span> {{ terms.via }}{% if terms.at %}, {{ terms.at|ist }}{% endif %}.
+  {% else %}<span class="badge badge-bad">Not accepted</span>{% endif %}</p>
+  {% if not terms.accepted %}
+  <p class="muted mt-1">{% if terms.earlier %}This provider accepted {{ terms.earlier.free_leads }} free leads then {{ terms.earlier.price_paise|rupees }}, which is not the terms in force. {% elif terms.declined %}Their latest recorded agreement is a decline. {% endif %}
+    Nothing is charged until they accept these exact terms: either they accept on their provider page, or you record their agreement under <a class="link" href="{{ url_for('provider_detail', ident=p.id) }}#terms">Commercial agreement</a> (the figures are filled in for you). A lead delivered before then, once their free leads are used, is never charged, and a provider whose free leads are used up cannot claim more until they accept.</p>
+  {% endif %}
+  {% if acceptances %}<ul class="mt-2 text-sm">{% for a in acceptances %}<li class="muted">Accepted on the provider page {{ a.accepted_at|ist }}: {{ a.free_leads }} free leads, then {{ a.price_paise|rupees }}.</li>{% endfor %}</ul>{% endif %}
+</section>
+{% if account and account.claim_restricted %}<p class="notice-warn mt-3">Claiming is restricted since {{ account.restricted_at|ist }} by {{ account.restricted_by_name }}: {{ account.restricted_reason }}</p>{% endif %}
+<div class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+  {% for label, value in [('Valid leads', summary.valid_leads), ('Free used', summary.free_used ~ ' of ' ~ summary.allowance), ('Free left', summary.free_left), ('Billable leads', summary.billable), ('Billed', summary.billed|rupees), ('Paid', summary.paid|rupees), ('Outstanding', summary.outstanding|rupees), ('Waiting for verification', summary.pending|rupees)] %}
+  <div class="card stat"><span class="muted">{{ label }}</span><strong>{{ value }}</strong></div>{% endfor %}
+</div>
+
+<div class="mt-4 grid gap-4 lg:grid-cols-2">
+  <section class="card p-5"><h2 class="h3">Restrict or restore claiming</h2>
+    <p class="muted">Nothing is restricted automatically for an unpaid balance. This stops the provider claiming new leads; a lead they already hold is not affected.</p>
+    <form method="post" action="{{ url_for('billing_restore' if account and account.claim_restricted else 'billing_restrict', ident=p.id) }}" class="mt-2 space-y-2">{{ csrf() }}
+      <input class="field" name="reason" minlength="5" maxlength="300" required placeholder="Reason (kept in the history)" aria-label="Reason">
+      <button class="btn-secondary">{{ 'Restore claiming' if account and account.claim_restricted else 'Restrict claiming' }}</button></form></section>
+  <section class="card p-5"><h2 class="h3">Free-lead allowance</h2>
+    <p class="muted">{{ summary.allowance }} granted, {{ summary.free_used }} used. Changing it affects only leads delivered from now on.</p>
+    <form method="post" action="{{ url_for('billing_allowance', ident=p.id) }}" class="mt-2 space-y-2">{{ csrf() }}
+      <div class="flex gap-2"><input class="field max-w-24" name="allowance" inputmode="numeric" maxlength="3" required value="{{ summary.allowance }}" aria-label="Free leads"><input class="field" name="reason" minlength="5" maxlength="300" required placeholder="Reason (kept in the history)" aria-label="Reason"></div>
+      <button class="btn-secondary">Change allowance</button></form></section>
+</div>
+
+{% if unpaid %}
+<section class="card mt-4 p-5"><h2 class="h3">Record a payment received without a submission</h2>
+  <p class="muted">For money you have found in your UPI or bank records. It is recorded and verified in one step and kept in the history.</p>
+  <form method="post" action="{{ url_for('billing_record_payment', ident=p.id) }}" class="mt-2 space-y-2">{{ csrf() }}
+    {% for r in unpaid %}<label class="check"><input type="checkbox" name="record" value="{{ r.id }}"> {{ r.reference }} &middot; lead {{ r.sequence_no }} &middot; {{ r.amount_paise|rupees }}</label><br>{% endfor %}
+    <div class="grid gap-2 sm:grid-cols-2"><div><label class="label" for="utr">UPI transaction reference</label><input class="field font-mono" id="utr" name="utr" required maxlength="40"></div>
+      <div><label class="label" for="paid_on">Date it reached you</label><input class="field" id="paid_on" name="paid_on" type="date" required></div></div>
+    <button class="btn">Record and verify</button></form></section>
+{% endif %}
+
+{% if flags %}<section class="card mt-4 overflow-x-auto border-amber-400 p-5"><h2 class="h3">Charges to review ({{ flags|length }})</h2>
+  <p class="muted">These existing charges conflict with the billing start rules. They have not been changed, credited or removed; review each one and decide (a dispute credit is the way to reverse a charge).</p>
+  <table class="table"><thead><tr><th>Record</th><th>Amount</th><th>Status</th><th>Why flagged</th></tr></thead><tbody>{% for f in flags %}<tr><td><a class="link font-mono" href="{{ url_for('billing_record', reference=f.reference) }}">{{ f.reference }}</a></td><td>{{ f.amount_paise|rupees }}</td><td>{{ f.payment_status }}</td><td>{{ f.why }}</td></tr>{% endfor %}</tbody></table></section>{% endif %}
+{% if skipped %}<section class="card mt-4 overflow-x-auto p-5"><h2 class="h3">Delivered leads that were not charged</h2>
+  <p class="muted">Valid leads that were never charged: delivered before billing started (the first ones counted towards the free leads) or delivered before the terms were accepted. They are never charged later.</p>
+  <table class="table"><thead><tr><th>Delivered (IST)</th><th>Enquiry</th><th>Why</th></tr></thead><tbody>{% for k in skipped %}<tr><td>{{ k.assigned_at|ist }}</td><td class="font-mono">{{ k.enquiry_reference }}</td><td>{{ k.reason }}</td></tr>{% endfor %}</tbody></table></section>{% endif %}
+
+<section class="card mt-4 overflow-x-auto p-5"><h2 class="h3">Billing records</h2>
+  <table class="table"><thead><tr><th>Billed (IST)</th><th>Reference</th><th>Lead #</th><th>Charge</th><th>Status</th></tr></thead><tbody>
+  {% for r in records %}<tr><td class="whitespace-nowrap">{{ r.billed_at|ist }}</td><td><a class="link font-mono" href="{{ url_for('billing_record', reference=r.reference) }}">{{ r.reference }}</a></td><td>{{ r.sequence_no }}</td>
+    <td>{{ 'Free' if r.charge_type == 'Free' else r.amount_paise|rupees }}</td><td>{{ pay_badge(r.payment_status) }}{% if r.dispute_status %} <span class="muted">dispute {{ r.dispute_status|lower }}</span>{% endif %}</td></tr>
+  {% else %}<tr><td colspan="5" class="muted">No leads delivered yet.</td></tr>{% endfor %}</tbody></table></section>
+
+{% if submissions %}<section class="card mt-4 overflow-x-auto p-5"><h2 class="h3">Payments</h2><table class="table"><thead><tr><th>Sent (IST)</th><th>Reference</th><th>Transaction</th><th>Amount</th><th>Status</th></tr></thead><tbody>
+  {% for s in submissions %}<tr><td>{{ s.submitted_at|ist }}</td><td class="font-mono">{{ s.reference }}</td><td class="font-mono">{{ s.utr }}</td><td>{{ s.amount_paise|rupees }}</td><td>{{ pay_badge(s.status) }}</td></tr>{% endfor %}</tbody></table>
+  <p class="mt-2"><a class="link" href="{{ url_for('billing_payments') }}">Open the verification queue</a></p></section>{% endif %}
+
+{% if adjustments %}<section class="card mt-4 overflow-x-auto p-5"><h2 class="h3">Credits</h2><table class="table"><thead><tr><th>When (IST)</th><th>Record</th><th>Credited</th><th>Refund</th><th>Reason</th></tr></thead><tbody>
+  {% for a in adjustments %}<tr><td>{{ a.created_at|ist }}</td><td class="font-mono">{{ a.billing_reference }}</td><td>{{ a.amount_paise|rupees }}{% if a.free_lead_restored %} (free lead restored){% endif %}</td>
+    <td>{% if a.refund_due_paise %}{{ a.refund_due_paise|rupees }} {{ 'returned' if a.refunded_at else 'to return' }}{% else %}-{% endif %}</td><td>{{ a.reason }}</td></tr>{% endfor %}</tbody></table></section>{% endif %}
+
+<section class="card mt-4 p-5"><h2 class="h3">History</h2><ul class="mt-2 space-y-1">{% for e in events %}<li><span class="muted">{{ e.created_at|ist }}</span> {{ e.summary }}{% if e.admin_name %} <span class="muted">({{ e.admin_name }})</span>{% endif %}</li>{% else %}<li class="muted">Nothing yet.</li>{% endfor %}</ul></section>
+{% endblock %}

@@ -19,7 +19,7 @@ trap 'echo; echo "Stopping..."; kill "${pids[@]}" 2>/dev/null; wait; exit 0' INT
 launch dashboard 8765 python3 -m backend.app
 if [ "$mode" = all ]; then
   launch website 8780 env WEBSITE_ENV=development python3 -m website
-  launch admin 8781 python3 -m admin --no-password
+  launch admin 8781 env ADMIN_ENV=development python3 -m admin --no-password
 fi
 [ ${#pids[@]} -eq 0 ] && exit 1
 sleep 3

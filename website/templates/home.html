@@ -11,13 +11,13 @@
 <section class="wrap section">
   <h2 class="h2">{{ t('home.services') }}</h2>
   <div class="grid gap-5 sm:grid-cols-2">
-    {% for service in ('painting', 'plumbing') %}
+    {% for service in services %}
     <article class="card p-6">
-      <div class="icon" aria-hidden="true">{% include "_icon_" ~ service ~ ".svg" %}</div>
+      <div class="icon" aria-hidden="true">{% include ["_icon_" ~ service ~ ".svg", "_icon_painting.svg"] %}</div>
       <h3 class="mt-4 text-xl font-bold">{{ t('service.' ~ service) }}</h3>
-      <p class="mt-2 text-slate-600">{{ t(service ~ '.card') }}</p>
+      {% if t(service ~ '.card') != service ~ '.card' %}<p class="mt-2 text-slate-600">{{ t(service ~ '.card') }}</p>{% endif %}
       <div class="mt-5 flex flex-wrap items-center gap-4">
-        <a class="btn" href="{{ url_for('enquiry.form', service=service, **attribution_args) }}">{{ t('cta.' ~ service) }}</a>
+        <a class="btn" href="{{ url_for('enquiry.form', service=service, **attribution_args) }}">{{ t('cta.' ~ service) if t('cta.' ~ service) != 'cta.' ~ service else t('cta.enquire') }}</a>
         <a class="link" href="{{ url_for('pages.landing', service=service, **attribution_args) }}">{{ t('cta.learn') }}<span class="sr-only"> — {{ t('service.' ~ service) }}</span></a>
       </div>
     </article>

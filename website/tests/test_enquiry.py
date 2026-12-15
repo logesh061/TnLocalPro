@@ -172,7 +172,7 @@ def test_draft_saves_are_rate_limited(visitor, monkeypatch):
     assert [visitor.save().status_code for _ in range(3)] == [303, 303, 429]
 
 
-def test_duplicates_are_prevented_but_repeat_requests_allowed(visitor, rows):
+def test_duplicates_are_prevented_but_repeat_requests_allowed(visitor, rows, plumbing):
     visitor.save()
     first_token = visitor.session("form_token")
     visitor.save()
@@ -188,7 +188,9 @@ def test_duplicates_are_prevented_but_repeat_requests_allowed(visitor, rows):
     assert visitor.session("form_token") != first_token
     age_otp = timedelta(seconds=61)
     age(visitor.app, "created_at", age_otp)
-    assert submitted(visitor) != reference and len(rows(Enquiry)) == 2
+    # A different service from the same mobile is a genuinely new request.
+    assert submitted(visitor, service_category="plumbing", work_type="leak") != reference
+    assert len(rows(Enquiry)) == 2
 
 
 def test_other_visitors_cannot_see_an_enquiry(app, visitor):
@@ -203,7 +205,14 @@ def test_other_visitors_cannot_see_an_enquiry(app, visitor):
     routes = {rule.rule for rule in app.url_map.iter_rules()}
     assert routes == {"/", "/painting", "/plumbing", "/privacy", "/terms", "/favicon.ico", "/language",
                       "/enquiry", "/enquiry/verify", "/enquiry/otp/send", "/enquiry/otp/verify",
-                      "/enquiry/consent", "/enquiry/done", "/static/<path:filename>"}
+                      "/enquiry/consent", "/enquiry/done", "/static/<path:filename>",
+                      # Phase 4: the provider portal (sign-in required) and the customer's private consent link.
+                      "/provider", "/provider/login", "/provider/logout", "/provider/leads/<int:rid>",
+                      "/provider/leads/<int:rid>/claim", "/provider/leads/<int:rid>/reject",
+                      "/provider/leads/<int:rid>/contacted", "/lead-consent/<token>",
+                      # Phase 5: the provider's own billing (sign-in required).
+                      "/provider/billing", "/provider/billing/pay", "/provider/billing/records/<int:bid>",
+                      "/provider/billing/records/<int:bid>/dispute", "/provider/billing/proof/<int:sid>"}
 
 
 def test_stale_review_page_cannot_submit_another_draft(visitor, rows):

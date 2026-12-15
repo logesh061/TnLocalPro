@@ -25,7 +25,7 @@ def test_homepage(visitor):
 
 @pytest.mark.parametrize("path,headline", [("/painting", "House Painting in Coimbatore"),
                                            ("/plumbing", "Plumbing Services in Coimbatore")])
-def test_landing_pages_keep_campaign_parameters(visitor, path, headline):
+def test_landing_pages_keep_campaign_parameters(visitor, plumbing, path, headline):
     body = text(visitor.get(path + "?utm_source=facebook&utm_campaign=dec&fbclid=abc"))
     assert headline in body and "utm_source=facebook" in body and "fbclid=abc" in body
     assert visitor.session("attribution") == {

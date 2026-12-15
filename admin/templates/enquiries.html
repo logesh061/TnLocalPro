@@ -3,17 +3,38 @@
 {% block title %}Enquiries{% endblock %}
 {% block content %}
 <h1 class="h1">Enquiries</h1>
+<p class="muted mt-1">Customer verification: contact the customer, confirm the details and consent, then qualify. Only a Qualified enquiry can be given to a painter.</p>
+<div class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4" id="counts">
+  <a class="card stat" href="{{ url_for('enquiry_list') }}"><span class="muted">Total enquiries</span><strong>{{ counts['Total'] }}</strong></a>
+  <a class="card stat" href="{{ url_for('enquiry_list', otp='yes') }}"><span class="muted">OTP verified</span><strong>{{ counts['OTP verified'] }}</strong></a>
+  {% for status, text in (('New', 'Verification pending'), ('Contacted', 'Contacting customer'), ('Qualified', 'Qualified'), ('Rejected', 'Rejected'), ('Unable to Reach', 'Unable to reach'), ('On Hold', 'On hold')) %}
+  <a class="card stat" href="{{ url_for('enquiry_list', status=status) }}"><span class="muted">{{ text }}</span><strong>{{ counts[status] }}</strong></a>
+  {% endfor %}
+</div>
+<p class="muted mt-2">OTP verified is a fact about the record and can overlap any status. Later stages: {{ counts['Assigned'] }} assigned, {{ counts['In Progress'] }} in progress, {{ counts['Completed'] }} completed, {{ counts['Closed'] }} closed.</p>
 <form method="post" action="{{ url_for('enquiry_list') }}">
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-  <div class="card mt-4 grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-5">
-    <div><label class="label" for="q">Reference, name or mobile</label><input class="field" id="q" name="q" value="{{ filters.q }}" maxlength="80" autocomplete="off"></div>
-    {% for name, label, options in (('status', 'Status', statuses), ('district', 'District', districts), ('service', 'Service', services)) %}
-    <div><label class="label" for="{{ name }}">{{ label }}</label>
-      <select class="field" id="{{ name }}" name="{{ name }}"><option value="">All</option>
-        {% for option in options %}<option value="{{ option }}" {{ 'selected' if filters[name] == option }}>{{ word('service.' ~ option) if name == 'service' else option }}</option>{% endfor %}
-      </select></div>
-    {% endfor %}
-    <div class="flex items-end gap-2"><button class="btn" name="page" value="1">Search</button><a class="btn-secondary" href="{{ url_for('enquiry_list') }}">Clear</a></div>
+  <div class="card mt-4 grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4">
+    <div><label class="label" for="q">Reference, customer name or mobile</label><input class="field" id="q" name="q" value="{{ filters.q }}" maxlength="80" autocomplete="off"></div>
+    <div><label class="label" for="status">Status</label>
+      <select class="field" id="status" name="status"><option value="">All</option>
+        {% for option in statuses %}<option value="{{ option }}" {{ 'selected' if filters.status == option }}>{{ label(option) }}</option>{% endfor %}</select></div>
+    <div><label class="label" for="locality">Locality</label>
+      <select class="field" id="locality" name="locality"><option value="">All</option>
+        {% for option in localities %}<option {{ 'selected' if filters.locality|lower == option|lower }}>{{ option }}</option>{% endfor %}</select></div>
+    <div><label class="label" for="district">District</label>
+      <select class="field" id="district" name="district"><option value="">All</option>
+        {% for option in districts %}<option {{ 'selected' if filters.district == option }}>{{ option }}</option>{% endfor %}</select></div>
+    <div><label class="label" for="service">Service</label>
+      <select class="field" id="service" name="service"><option value="">All</option>
+        {% for option in services %}<option value="{{ option }}" {{ 'selected' if filters.service == option }}>{{ service_names.get(option, option) }}</option>{% endfor %}</select></div>
+    <div><label class="label" for="verification">Verification checklist</label>
+      <select class="field" id="verification" name="verification"><option value="">Any</option>
+        {% for value, text in (('none', 'Not started'), ('partial', 'In progress'), ('complete', 'All five confirmed')) %}<option value="{{ value }}" {{ 'selected' if filters.verification == value }}>{{ text }}</option>{% endfor %}</select></div>
+    <div><label class="label" for="date_from">Submitted from</label><input class="field" type="date" id="date_from" name="date_from" value="{{ filters.date_from }}"></div>
+    <div><label class="label" for="date_to">Submitted to</label><input class="field" type="date" id="date_to" name="date_to" value="{{ filters.date_to }}"></div>
+    <div class="flex items-end gap-2 sm:col-span-2 lg:col-span-4"><button class="btn" name="page" value="1">Search</button><a class="btn-secondary" href="{{ url_for('enquiry_list') }}">Clear</a>
+      <span class="muted">OTP: <select class="rounded border border-slate-300 px-2 py-1" name="otp" aria-label="OTP verified"><option value="">any</option><option value="yes" {{ 'selected' if filters.otp == 'yes' }}>verified</option><option value="no" {{ 'selected' if filters.otp == 'no' }}>not recorded</option></select></span></div>
   </div>
   <p class="muted my-3">{{ total }} enquiry(ies), newest first. Page {{ page }} of {{ pages }}.</p>
   {{ enquiry_table(rows, word) }}

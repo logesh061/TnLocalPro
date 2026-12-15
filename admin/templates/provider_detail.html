@@ -1,0 +1,131 @@
+{% extends "base.html" %}
+{% from "_parts.html" import badge %}
+{% block title %}{{ p.name }}{% endblock %}
+{% macro csrf() %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endmacro %}
+{% macro facts(items) %}<dl class="divide-y divide-slate-100">{% for label, value in items %}<div class="grid gap-1 py-2 sm:grid-cols-3"><dt class="muted">{{ label }}</dt><dd class="whitespace-pre-line break-words sm:col-span-2">{{ value if value not in (none, '') else '-' }}</dd></div>{% endfor %}</dl>{% endmacro %}
+{% macro yesno(flag) %}{{ 'Yes' if flag else 'No' }}{% endmacro %}
+{% block content %}
+<div class="flex flex-wrap items-center gap-3">
+  <h1 class="h1">{{ p.name }}</h1>{{ badge(p.onboarding_status) }}{% if not p.is_active %}{{ badge('Inactive') }}{% endif %}
+  <a class="btn-secondary ml-auto" href="{{ url_for('provider_edit', ident=p.id) }}">Edit profile</a>
+  <a class="link" href="{{ url_for('provider_list') }}">All providers</a>
+</div>
+<p class="mt-2 text-sm {{ 'text-emerald-800' if not eligibility else 'text-slate-600' }}" id="eligibility">
+  {% if not eligibility %}<strong>Can receive enquiries.</strong> Approved, verified, terms accepted and active.
+  {% else %}<strong>Cannot receive enquiries yet:</strong> {{ eligibility|join(' ') }}{% endif %}</p>
+
+<div class="mt-4 grid gap-4 lg:grid-cols-3">
+  <div class="space-y-4 lg:col-span-2">
+    <section class="card p-5"><h2 class="h3">Business</h2>
+      {{ facts([('Business name', p.name), ('Contact person', p.contact_person), ('Mobile', p.mobile_number),
+                ('Alternate number', p.alternate_number), ('Business address', p.business_address),
+                ('District / locality', p.district ~ (' · ' ~ p.locality if p.locality else '') ~ (' · ' ~ p.pincode if p.pincode else '')),
+                ('Added (IST)', p.created_at|ist)]) }}
+      <dl class="divide-y divide-slate-100">
+        <div class="grid gap-1 py-2 sm:grid-cols-3"><dt class="muted">Website</dt><dd class="break-words sm:col-span-2">{% if p.website %}<a class="link" href="{{ p.website }}" target="_blank" rel="noopener noreferrer nofollow">{{ p.website }}</a>{% else %}-{% endif %}</dd></div>
+        <div class="grid gap-1 py-2 sm:grid-cols-3"><dt class="muted">Google Maps</dt><dd class="break-words sm:col-span-2">{% if p.maps_url %}<a class="link" href="{{ p.maps_url }}" target="_blank" rel="noopener noreferrer nofollow">{{ p.maps_url }}</a>{% else %}-{% endif %}</dd></div>
+      </dl></section>
+
+    <section class="card p-5"><h2 class="h3">Services and coverage</h2>
+      {{ facts([('Categories', [('House painting' if p.does_painting), ('Plumbing' if p.does_plumbing)]|select|join(', ')),
+                ('Painting work', painting_types|selectattr(0, 'in', [('interior' if p.does_interior), ('exterior' if p.does_exterior), ('new_house' if p.does_new_house), ('repainting' if p.does_repainting)])|map(attribute=2)|join(', ')),
+                ('Covered places', p.locality_names|join(', ')),
+                ('Confirmed service area', p.service_area_notes),
+                ('Painting team', p.team_type),
+                ('Currently accepting projects', 'Not asked yet' if p.accepting_projects is none else yesno(p.accepting_projects)),
+                ('Availability', p.availability_notes),
+                ('Project size preference', ('from ₹' ~ p.min_project_value if p.min_project_value is not none else '') ~ (' ' if p.min_project_value is not none and p.max_project_value is not none else '') ~ ('up to ₹' ~ p.max_project_value if p.max_project_value is not none else ''))]) }}</section>
+
+    <section class="card p-5" id="billing"><h2 class="h3">Billing</h2><p><a class="link" href="{{ url_for('billing_provider', ident=p.id) }}">Open this provider's billing</a>: free leads used, charges, payments, disputes and claiming restrictions.</p></section>
+
+    <section class="card p-5" id="portal"><h2 class="h3">Provider portal access</h2>
+      {% if portal and not portal.revoked_at %}<p>Key ending <span class="font-mono">{{ portal.key_hint }}</span> issued {{ portal.issued_at[:16] }} UTC. Last sign-in: {{ portal.last_login_at[:16] ~ ' UTC' if portal.last_login_at else 'never' }}.</p>
+      {% elif portal %}<p class="muted">Revoked {{ portal.revoked_at[:16] }} UTC.</p>{% else %}<p class="muted">No key issued. The provider cannot see leads.</p>{% endif %}
+      {% if not eligibility %}
+      <form method="post" action="{{ url_for('provider_portal_key', ident=p.id) }}" class="mt-2">{{ csrf() }}<button class="btn-secondary">{{ 'Issue a new key' if portal else 'Issue a portal key' }}</button></form>
+      {% if portal and not portal.revoked_at %}<form method="post" action="{{ url_for('provider_portal_revoke', ident=p.id) }}" class="mt-2">{{ csrf() }}<button class="btn-secondary">Revoke access</button></form>{% endif %}
+      <p class="muted mt-2">The key is shown once and stored only as a hash. Give it to the provider yourself; they sign in on the website's provider page.</p>
+      {% else %}<p class="muted">Only an Approved, active provider can be given access.</p>{% endif %}
+    </section>
+
+    <section class="card p-5" id="verification"><h2 class="h3">Verification checklist</h2>
+      <p class="muted">Tick an item only after you have actually checked it, and write how. Nothing here is filled in for you.
+        {% if p.verification_status == 'Verified' %}Verified {{ p.verified_at|ist }}{% if p.verifier %} by {{ p.verifier.username }}{% endif %}.{% endif %}</p>
+      <form method="post" action="{{ url_for('provider_verification', ident=p.id) }}" class="mt-3 space-y-3">{{ csrf() }}
+        {% for key, label, row, problem in checklist %}
+        <div class="rounded-lg border border-slate-200 p-3">
+          <label class="check font-medium"><input type="checkbox" name="check_{{ key }}" value="yes" {{ 'checked' if row and row.done }} {{ 'disabled' if problem and not (row and row.done) }}> {{ label }}</label>
+          {% if problem and not (row and row.done) %}<p class="muted mt-1">{{ problem }}</p>{% endif %}
+          <label class="sr-only" for="evidence_{{ key }}">Evidence for {{ label }}</label>
+          <input class="field mt-2" id="evidence_{{ key }}" name="evidence_{{ key }}" maxlength="500" placeholder="How was this checked? (call, document seen, visit…)" value="{{ row.evidence if row and row.done }}">
+          {% if row and row.done %}<p class="muted mt-1">Checked {{ row.checked_at|ist }} by {{ row.admin.username }}</p>{% endif %}
+        </div>{% endfor %}
+        <div><label class="label" for="verification_notes">Verification notes</label><textarea class="field min-h-20" id="verification_notes" name="verification_notes" maxlength="2000">{{ p.verification_notes or "" }}</textarea></div>
+        <button class="btn">Save verification</button>
+        <span class="ml-2">{{ badge(p.verification_status) }} <span class="muted">{{ p.checks_done|length }} of {{ checklist|length }} checked</span></span>
+      </form></section>
+
+    <section class="card p-5" id="terms"><h2 class="h3">Commercial agreement</h2>
+      <p>{{ badge(p.terms_status) }} {% if p.terms_accepted_at %}<span class="muted">Provider agreed {{ p.terms_accepted_at|ist }}</span>{% endif %}</p>
+      <p class="muted mt-1">Terms are never marked accepted automatically. Record acceptance only after the provider has said yes, and say how. {{ no_guarantee }}</p>
+      {% set last = agreements[0] if agreements else none %}
+      <form method="post" action="{{ url_for('provider_terms', ident=p.id) }}" class="mt-3 space-y-3">{{ csrf() }}
+        <div class="grid gap-3 sm:grid-cols-2">
+          <div><label class="label" for="pricing_model">Pricing model</label><input class="field" id="pricing_model" name="pricing_model" maxlength="100" value="{{ last.pricing_model if last else terms.pricing_model }}" required></div>
+          <div><label class="label" for="payment_method">Payment method</label><input class="field" id="payment_method" name="payment_method" maxlength="100" value="{{ last.payment_method if last else terms.payment_method }}" required></div>
+          <div><label class="label" for="free_leads">Free qualified leads</label><input class="field" id="free_leads" name="free_leads" inputmode="numeric" maxlength="2" value="{{ last.free_leads if last else terms.free_leads }}" required></div>
+          <div><label class="label" for="price_rupees">Price per paid lead (₹)</label><input class="field" id="price_rupees" name="price_rupees" inputmode="numeric" maxlength="5" value="{{ last.price_rupees if last else terms.price_rupees }}" required></div>
+          <div class="sm:col-span-2"><label class="label" for="dispute_policy">Dispute / replacement policy</label><textarea class="field min-h-20" id="dispute_policy" name="dispute_policy" maxlength="1000" required>{{ last.dispute_policy if last else terms.dispute_policy }}</textarea></div>
+        </div>
+        <fieldset><legend class="label">Record</legend>
+          {% for action, text in (('Presented', 'Terms presented to the provider (no answer yet)'), ('Accepted', 'Provider accepted these terms'), ('Declined', 'Provider declined')) %}
+          <label class="check"><input type="radio" name="action" value="{{ action }}" required> {{ text }}</label>{% endfor %}</fieldset>
+        <div class="rounded-lg border border-amber-300 bg-amber-50 p-3 space-y-2"><p class="label">Needed only when recording acceptance</p>
+          <label class="check"><input type="checkbox" name="provider_agreed" value="yes"> The provider has personally agreed to these terms.</label>
+          <div><label class="label" for="agreed_at">When they agreed (IST)</label><input class="field" type="datetime-local" id="agreed_at" name="agreed_at" max="{{ now_ist }}"></div>
+          <div><label class="label" for="evidence">How was it agreed? (call, message, meeting, reference)</label><input class="field" id="evidence" name="evidence" maxlength="500"></div></div>
+        <div><label class="label" for="terms_notes">Admin notes</label><textarea class="field" id="terms_notes" name="notes" maxlength="1000"></textarea></div>
+        <button class="btn">Record</button>
+      </form>
+      {% if agreements %}<h3 class="label mt-4">Agreement records</h3><ul class="space-y-2 text-sm">{% for a in agreements %}
+        <li><strong>{{ a.action }}</strong> — {{ a.free_leads }} free, then ₹{{ a.price_rupees }} per lead; {{ a.payment_method }} <span class="muted">({{ a.terms_version }})</span>
+          {% if a.agreed_at %}<div>Agreed {{ a.agreed_at|ist }}</div>{% endif %}{% if a.evidence %}<div class="break-words">Evidence: {{ a.evidence }}</div>{% endif %}{% if a.notes %}<div class="break-words">{{ a.notes }}</div>{% endif %}
+          <div class="muted">Recorded {{ a.recorded_at|ist }} by {{ a.admin.username }}</div></li>{% endfor %}</ul>{% endif %}
+    </section>
+  </div>
+
+  <div class="space-y-4">
+    <section class="card p-5" id="onboarding"><h2 class="h3">Onboarding status</h2>
+      <p>{{ badge(p.onboarding_status) }}{% if p.rejection_reason and p.onboarding_status == 'Rejected' %}<span class="muted ml-2">{{ p.rejection_reason }}</span>{% endif %}</p>
+      <ul class="mt-2 space-y-1 text-sm"><li>Verification: {{ badge(p.verification_status) }}</li><li>Commercial terms: {{ badge(p.terms_status) }}</li><li>Active: {{ 'Yes' if p.is_active else 'No' }}</li></ul>
+      {% if approval_problems and p.onboarding_status in ('Verified', 'Terms Agreed') %}<div class="notice-warn mt-3"><strong>Before Approved:</strong><ul class="mt-1 list-disc pl-5">{% for item in approval_problems %}<li>{{ item }}</li>{% endfor %}</ul></div>{% endif %}
+      {% if moves %}
+      <form method="post" action="{{ url_for('provider_status', ident=p.id) }}" class="mt-3 space-y-2">{{ csrf() }}
+        <label class="label" for="status">Move to</label>
+        <select class="field" id="status" name="status">{% for s in moves %}<option>{{ s }}</option>{% endfor %}</select>
+        <label class="label" for="reason">Reason / note (needed to reject or reopen)</label><input class="field" id="reason" name="reason" maxlength="500">
+        {% if 'Approved' in moves %}<label class="check"><input type="checkbox" name="confirm_approval" value="yes"> For Approved: I confirm this provider is verified and has agreed to the terms.</label>{% endif %}
+        <button class="btn">Move</button></form>{% endif %}
+      <p class="muted mt-2">Moving forward needs the facts: Verified needs all seven checks; Terms Agreed and Approved need accepted terms.</p>
+    </section>
+
+    <section class="card p-5"><h2 class="h3">Active / inactive</h2>
+      <p class="muted">A pause switch, separate from onboarding. An inactive provider receives nothing, whatever their status.</p>
+      <form method="post" action="{{ url_for('provider_active', ident=p.id) }}" class="mt-2 space-y-2">{{ csrf() }}
+        <input type="hidden" name="is_active" value="{{ 'no' if p.is_active else 'yes' }}">
+        {% if p.is_active %}<label class="label" for="active_reason">Reason for pausing</label><input class="field" id="active_reason" name="active_reason" maxlength="500" required>{% endif %}
+        <button class="btn-secondary">{{ 'Make inactive' if p.is_active else 'Make active' }}</button></form></section>
+
+    <section class="card p-5"><h2 class="h3">Follow-up and notes</h2>
+      {{ facts([('Follow-up date', p.follow_up_on.strftime('%d %b %Y') if p.follow_up_on), ('Last contact attempt', p.contact_status), ('Internal notes', p.notes)]) }}</section>
+
+    <section class="card p-5"><h2 class="h3">Assignments</h2>
+      <ul class="space-y-2 text-sm">{% for a, reference in assigned %}<li><a class="link font-mono" href="{{ url_for('enquiry_detail', reference=reference) }}">{{ reference }}</a> — {{ a.status }}<div class="muted">{{ a.assigned_at|ist }}</div></li>{% else %}<li class="muted">None.</li>{% endfor %}</ul></section>
+
+    <section class="card p-5" id="history"><h2 class="h3">Provider activity history</h2>
+      <ul class="space-y-2 text-sm">{% for e in events %}<li class="break-words">{{ e.summary }}<div class="muted">{{ e.created_at|ist }} by {{ e.admin.username }}</div></li>{% else %}<li class="muted">No recorded activity yet.</li>{% endfor %}</ul>
+      {% if legacy %}<h3 class="label mt-4">Earlier agreement history</h3><ul class="space-y-2 text-sm">{% for h in legacy %}<li>{{ h.previous_state or 'New' }} → <strong>{{ h.new_state }}</strong>{% if h.evidence %}<div class="break-words">{{ h.evidence }}</div>{% endif %}<div class="muted">{{ h.changed_at|ist }} by {{ h.admin.username }}</div></li>{% endfor %}</ul>{% endif %}
+    </section>
+  </div>
+</div>
+{% endblock %}

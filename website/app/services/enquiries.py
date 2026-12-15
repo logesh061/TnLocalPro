@@ -2,15 +2,18 @@
 import secrets
 from datetime import timedelta
 
-from sqlalchemy import delete, func, or_, select
+from sqlalchemy import delete, func, or_, select, text
 from sqlalchemy.orm import Session
 
 from website.app.models import (Enquiry, EnquiryConsent, EnquiryImage, OtpVerification,
                                 RateEvent, utcnow)
-from website.app.services import images, otp
+from website.app.services import consent, images, otp
 
-CONSENT_VERSION = "2026-12-v1"
+CONSENT_VERSION = consent.CURRENT_VERSION
 DRAFT_LIFETIME = timedelta(hours=24)
+# A second submission with the same verified mobile, service and place inside this window is
+# treated as accidental unless the customer says it is a different job. After it, anything goes.
+DUPLICATE_WINDOW = timedelta(hours=24)
 SAVES_PER_IP_HOUR = 30
 REFERENCE_ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ"
 ATTRIBUTION = {"utm_source": "campaign_source", "utm_medium": "campaign_medium",
@@ -21,9 +24,10 @@ COLUMNS = ("full_name", "mobile_number", "district", "area", "pincode", "service
 
 
 class SubmitError(Exception):
-    def __init__(self, key: str):
+    def __init__(self, key: str, reference: str | None = None):
         super().__init__(key)
         self.key = key
+        self.reference = reference
 
 
 def allow_save(db, ip_hash: str) -> bool:
@@ -50,6 +54,12 @@ def save_draft(db, settings, token, values, processed, remove_images, language, 
     for column in COLUMNS:
         setattr(enquiry, column, values[column])
     enquiry.location = values["location_other"] if values["location_is_other"] else values["location"]
+    place = db.execute(text(
+        "SELECT d.id, (SELECT l.id FROM locations l WHERE l.district_id = d.id AND l.name = :loc "
+        "AND :other = 0) FROM districts d WHERE d.name = :district"),
+        {"district": enquiry.district, "loc": enquiry.location,
+         "other": int(bool(values["location_is_other"]))}).first()
+    enquiry.district_id, enquiry.location_id = (place or (None, None))
     enquiry.language = language
     for source, column in ATTRIBUTION.items():
         setattr(enquiry, column, attribution.get(source))
@@ -80,20 +90,60 @@ def _reference(db) -> str:
             return value
 
 
-def submit(db, enquiry, consent_given, consent_text, language) -> str:
-    """Runs inside a write transaction. Submitting twice returns the same reference."""
+def recent_duplicate(db, enquiry) -> str | None:
+    """Reference of an open enquiry from the same mobile for the same service and place within
+    DUPLICATE_WINDOW. "Same place" is the same district and the same PIN code or locality.
+    Rejected and Closed enquiries do not count: the customer may be trying again."""
+    row = db.execute(text(
+        "SELECT e.reference_number FROM customer_enquiries e "
+        "LEFT JOIN enquiry_workflow w ON w.enquiry_id = e.id "
+        "WHERE e.status = 'submitted' AND e.id != :id AND e.mobile_number = :mobile "
+        "AND e.service_category = :service AND e.district = :district "
+        "AND (e.pincode = :pincode OR lower(e.location) = lower(:location)) "
+        "AND e.submitted_at > :cutoff AND coalesce(w.status, 'New') NOT IN ('Rejected', 'Closed') "
+        "ORDER BY e.id DESC LIMIT 1"),
+        {"id": enquiry.id, "mobile": enquiry.mobile_number, "service": enquiry.service_category,
+         "district": enquiry.district, "pincode": enquiry.pincode, "location": enquiry.location,
+         "cutoff": utcnow() - DUPLICATE_WINDOW}).first()
+    return row[0] if row else None
+
+
+def still_offered(db, enquiry) -> bool:
+    """The service, district and (unless the customer typed their own place) location are all
+    still switched on. Checked again at submission because a draft can outlive a change."""
+    found = db.execute(text(
+        "SELECT (SELECT active FROM services WHERE code = :service), "
+        "(SELECT active FROM districts WHERE name = :district), "
+        "(SELECT active FROM locations WHERE id = :loc)"),
+        {"service": enquiry.service_category, "district": enquiry.district,
+         "loc": enquiry.location_id}).first()
+    service, district, location = found
+    return bool(service) and bool(district) and (enquiry.location_is_other or bool(location))
+
+
+def submit(db, enquiry, consent_given, consent_text, language, allow_repeat=False) -> str:
+    """Runs inside a write transaction. Submitting twice returns the same reference.
+    A likely duplicate is refused once, with the earlier reference; `allow_repeat` is the
+    customer confirming it is a different job."""
     if enquiry.status == "submitted":
         return enquiry.reference_number
     if not otp.is_verified(db, enquiry):
         raise SubmitError("error.verify_first")
     if not consent_given:
         raise SubmitError("error.consent")
+    if not still_offered(db, enquiry):  # An admin may have switched it off since the form was saved.
+        raise SubmitError("error.unavailable")
+    earlier = recent_duplicate(db, enquiry)
+    if earlier and not allow_repeat:
+        raise SubmitError("error.duplicate", earlier)
     enquiry.reference_number = _reference(db)
     enquiry.status = "submitted"
     enquiry.submitted_at = utcnow()
+    enquiry.otp_verified_at = otp.latest(db, enquiry).verified_at  # is_verified() was true above.
+    enquiry.confirmed_new_job = bool(earlier)  # The customer said this is a different job.
     enquiry.language = language
     enquiry.consent = EnquiryConsent(consent_text=consent_text, consent_version=CONSENT_VERSION,
-                                     language=language)
+                                     language=language, source="website_form")
     db.commit()
     return enquiry.reference_number
 

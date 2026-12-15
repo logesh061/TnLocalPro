@@ -5,11 +5,11 @@
 <h1 class="h1">Overview</h1>
 <div class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
   <a class="card stat" href="{{ url_for('enquiry_list') }}"><span class="muted">Total</span><strong>{{ total }}</strong></a>
-  {% for name in ('New', 'Contacted', 'Qualified', 'Assigned', 'Completed') %}
-  <a class="card stat" href="{{ url_for('enquiry_list', status=name) }}"><span class="muted">{{ name }}</span><strong>{{ counts[name] }}</strong></a>
+  {% for name, text in (('New', 'Verification pending'), ('Contacted', 'Contacting customer'), ('Qualified', 'Qualified'), ('Assigned', 'Assigned'), ('Completed', 'Completed')) %}
+  <a class="card stat" href="{{ url_for('enquiry_list', status=name) }}"><span class="muted">{{ text }}</span><strong>{{ counts[name] }}</strong></a>
   {% endfor %}
 </div>
-<p class="muted mt-2">Also: {{ counts['In Progress'] }} in progress, {{ counts['Closed'] }} closed, {{ counts['Rejected'] }} rejected.</p>
+<p class="muted mt-2">Also: {{ counts['In Progress'] }} in progress, {{ counts['Closed'] }} closed, {{ counts['Rejected'] }} rejected, {{ counts['Unable to Reach'] }} unable to reach, {{ counts['On Hold'] }} on hold.</p>
 <h2 class="h2">Latest enquiries</h2>
 {{ enquiry_table(rows, word) }}
 {% endblock %}

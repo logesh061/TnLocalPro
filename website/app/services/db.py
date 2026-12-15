@@ -28,6 +28,11 @@ def migrate(db_path: Path, folder: Path = MIGRATIONS) -> int:
         conn.execute("PRAGMA journal_mode=WAL")
         version = conn.execute("PRAGMA user_version").fetchone()[0]
         scripts = sorted(folder.glob("[0-9]*.sql"))
+        newest = int(scripts[-1].name.split("_")[0]) if scripts else 0
+        if version > newest:  # E.g. a database restored from a newer copy of the program.
+            raise RuntimeError(
+                f"The database is at schema version {version} but this copy of TnLocalPro only knows "
+                f"up to {newest}. Update the program on this computer; the database was not changed.")
         if version and int(scripts[-1].name.split("_")[0]) > version:
             log.info("Backup before upgrade: %s", backup(db_path))
         for script in scripts:
@@ -36,6 +41,13 @@ def migrate(db_path: Path, folder: Path = MIGRATIONS) -> int:
                 conn.executescript(
                     f"BEGIN;\n{script.read_text()}\nPRAGMA user_version={number};\nCOMMIT;")
                 version = number
+                if "writable_schema" in script.read_text():
+                    # Tell every other connection the stored schema changed, then prove it is sound.
+                    current = conn.execute("PRAGMA schema_version").fetchone()[0]
+                    conn.execute(f"PRAGMA schema_version={current + 1}")
+                    if conn.execute("PRAGMA integrity_check").fetchone()[0] != "ok":
+                        raise RuntimeError(f"Migration {script.name} left the database inconsistent; "
+                                           "restore the backup taken before the upgrade.")
     return version
 
 

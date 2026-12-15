@@ -38,6 +38,10 @@ class Enquiry(Base):
     campaign_content: Mapped[str | None]
     fbclid: Mapped[str | None]
     submitted_at: Mapped[datetime | None]
+    otp_verified_at: Mapped[datetime | None]  # When the mobile number was verified, if known.
+    district_id: Mapped[int | None] = mapped_column()
+    location_id: Mapped[int | None] = mapped_column()
+    confirmed_new_job: Mapped[bool] = mapped_column(default=False)  # Customer ticked "different job".
     created_at: Mapped[datetime] = mapped_column(default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(default=utcnow, onupdate=utcnow)
     images: Mapped[list["EnquiryImage"]] = relationship(
@@ -76,6 +80,7 @@ class EnquiryConsent(Base):
     consent_text: Mapped[str]
     consent_version: Mapped[str]
     language: Mapped[str]
+    source: Mapped[str] = mapped_column(default="website_form")
     consent_timestamp: Mapped[datetime] = mapped_column(default=utcnow)
 
 

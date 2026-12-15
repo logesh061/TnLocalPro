@@ -2,15 +2,51 @@
 {% from "_parts.html" import badge %}
 {% block title %}Providers{% endblock %}
 {% block content %}
-<div class="flex flex-wrap items-center justify-between gap-3"><h1 class="h1">Providers</h1><a class="btn" href="{{ url_for('provider_form') }}">Add provider</a></div>
-<p class="muted mt-2">Only providers you have recorded as Approved can receive an assignment. Scraped businesses are never added automatically.</p>
-<div class="card mt-4 overflow-x-auto"><table class="table">
-  <thead><tr><th>Name</th><th>Mobile</th><th>Area</th><th>Services</th><th>Contact</th><th>Agreement</th><th>Added (IST)</th></tr></thead>
-  <tbody>{% for p in providers %}
-    <tr><td><a class="link" href="{{ url_for('provider_form', ident=p.id) }}">{{ p.name }}</a></td><td>{{ p.mobile_number }}</td>
-      <td>{{ p.locality or '-' }}<div class="muted">{{ p.district }} {{ p.pincode or '' }}</div></td>
-      <td>{{ [('Painting' if p.does_painting), ('Plumbing' if p.does_plumbing)]|select('string')|join(', ') }}</td>
-      <td>{{ p.contact_status }}</td><td>{{ badge(p.agreement_state) }}</td><td class="whitespace-nowrap">{{ p.created_at|ist }}</td></tr>
-  {% else %}<tr><td colspan="7" class="muted">No providers yet.</td></tr>{% endfor %}</tbody>
-</table></div>
+<div class="flex flex-wrap items-center justify-between gap-3"><h1 class="h1">Providers</h1><a class="btn" href="{{ url_for('provider_new') }}">Add provider</a></div>
+<p class="muted mt-2">A provider receives enquiries only when they are Approved: verified, with commercial terms they have agreed to, and active. Interest alone is not approval. Scraped businesses are never added automatically.</p>
+
+<div class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5" id="counts">
+  <a class="card stat" href="{{ url_for('provider_list') }}"><span class="muted">Total providers</span><strong>{{ counts['Total'] }}</strong></a>
+  {% for status, label in (('Prospect', 'Prospects'), ('Contacted', 'Contacted'), ('Interested', 'Interested'), ('Verification Pending', 'Verification pending'), ('Verified', 'Verified'), ('Terms Agreed', 'Terms agreed'), ('Approved', 'Approved'), ('Rejected', 'Rejected')) %}
+  <a class="card stat" href="{{ url_for('provider_list', onboarding=status) }}"><span class="muted">{{ label }}</span><strong>{{ counts[status] }}</strong></a>
+  {% endfor %}
+  <a class="card stat" href="{{ url_for('provider_list', active='no') }}"><span class="muted">Inactive</span><strong>{{ counts['Inactive'] }}</strong></a>
+</div>
+<p class="muted mt-2">The onboarding counts add up to the total. Inactive is a separate pause switch and can overlap any of them.</p>
+
+<form method="post" action="{{ url_for('provider_list') }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <div class="card mt-4 grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4">
+    <div><label class="label" for="q">Business name, contact or mobile</label><input class="field" id="q" name="q" value="{{ filters.q }}" maxlength="80" autocomplete="off"></div>
+    {% for name, label, options in (('district', 'District', districts), ('locality', 'Service locality', localities), ('onboarding', 'Onboarding status', statuses), ('verification', 'Verification', verifications), ('terms', 'Agreement (terms)', terms_statuses)) %}
+    <div><label class="label" for="{{ name }}">{{ label }}</label>
+      <select class="field" id="{{ name }}" name="{{ name }}"><option value="">All</option>
+        {% for option in options %}<option {{ 'selected' if filters[name] == option }}>{{ option }}</option>{% endfor %}
+      </select></div>
+    {% endfor %}
+    <div><label class="label" for="active">Active</label>
+      <select class="field" id="active" name="active"><option value="">All</option><option value="yes" {{ 'selected' if filters.active == 'yes' }}>Active</option><option value="no" {{ 'selected' if filters.active == 'no' }}>Inactive</option></select></div>
+    <div><label class="label" for="follow_up">Follow-up</label>
+      <select class="field" id="follow_up" name="follow_up"><option value="">Any</option><option value="due" {{ 'selected' if filters.follow_up == 'due' }}>Due or overdue</option></select></div>
+    <div class="flex items-end gap-2"><button class="btn" name="page" value="1">Search</button><a class="btn-secondary" href="{{ url_for('provider_list') }}">Clear</a></div>
+  </div>
+  <p class="muted my-3">{{ total }} provider(s). Page {{ page }} of {{ pages }}.</p>
+  <div class="card overflow-x-auto"><table class="table">
+    <thead><tr><th>Business</th><th>Mobile</th><th>Area</th><th>Onboarding</th><th>Verification</th><th>Terms</th><th>Active</th><th>Follow-up</th></tr></thead>
+    <tbody>{% for p in providers %}
+      <tr><td><a class="link" href="{{ url_for('provider_detail', ident=p.id) }}">{{ p.name }}</a>{% if p.contact_person %}<div class="muted">{{ p.contact_person }}</div>{% endif %}</td>
+        <td class="whitespace-nowrap">{{ p.mobile_number }}</td>
+        <td>{{ p.district }}<div class="muted">{{ p.locality_names[:3]|join(', ') }}{{ ' +' ~ (p.locality_names|length - 3) if p.locality_names|length > 3 }}</div></td>
+        <td>{{ badge(p.onboarding_status) }}</td>
+        <td>{{ badge(p.verification_status) }}<div class="muted">{{ p.checks_done|length }} of 7 checked</div></td>
+        <td>{{ badge(p.terms_status) }}</td>
+        <td>{% if p.is_active %}Yes{% else %}{{ badge('Inactive') }}{% endif %}</td>
+        <td class="whitespace-nowrap">{% if p.follow_up_on %}<span class="{{ 'font-semibold text-red-700' if p.follow_up_on <= today }}">{{ p.follow_up_on.strftime('%d %b %Y') }}</span>{% else %}-{% endif %}</td></tr>
+    {% else %}<tr><td colspan="8" class="muted">No providers match. Add providers from their real business details; none are created automatically.</td></tr>{% endfor %}</tbody>
+  </table></div>
+  <div class="mt-3 flex gap-2">
+    {% if page > 1 %}<button class="btn-secondary" name="page" value="{{ page - 1 }}">Previous</button>{% endif %}
+    {% if page < pages %}<button class="btn-secondary" name="page" value="{{ page + 1 }}">Next</button>{% endif %}
+  </div>
+</form>
 {% endblock %}

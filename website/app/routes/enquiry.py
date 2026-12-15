@@ -10,16 +10,19 @@ from flask import (Blueprint, current_app, g, redirect, render_template, request
 from sqlalchemy.orm import Session
 
 from website.app.security import client_hash
-from website.app.services import enquiries, i18n, images, otp, validation
+from website.app.services import consent as consent_rules, enquiries, i18n, images, otp, validation
+from website.app.services import catalog
 from website.app.services.catalog import OTHER, PROPERTY_TYPES
 
 bp = Blueprint("enquiry", __name__, url_prefix="/enquiry")
 
 
-def get_db() -> Session:
+def get_db(write: bool = False) -> Session:
+    """The request's session. `write` takes the write lock from the first statement, for GET pages
+    that record something (a provider opening a lead)."""
     if "db" not in g:
         g.db = Session(current_app.extensions["engine"])
-        if request.method not in ("GET", "HEAD"):
+        if write or request.method not in ("GET", "HEAD"):
             g.db.connection(execution_options={"immediate": True})
     return g.db
 
@@ -41,7 +44,7 @@ def new_token() -> str:
 def render_form(values, errors, enquiry, status=200):
     today = validation.today()
     return render_template(
-        "enquiry.html", values=values, errors=errors, catalog=current_app.extensions["catalog"],
+        "enquiry.html", values=values, errors=errors, catalog=catalog.configured(get_db()),
         other=OTHER, property_types=PROPERTY_TYPES, form_token=session["form_token"],
         saved_images=enquiry.images if enquiry else [], min_date=today.isoformat(),
         max_date=(today + timedelta(days=validation.MAX_DAYS_AHEAD)).isoformat()), status
@@ -60,7 +63,7 @@ def form():
         if enquiry.location_is_other:
             values["location"], values["location_other"] = OTHER, enquiry.location
     service = request.args.get("service")
-    if service in current_app.extensions["catalog"]["work_types"] and service != values.get("service_category"):
+    if service in catalog.configured(get_db())["work_types"] and service != values.get("service_category"):
         values.update(service_category=service, work_type="")
     return render_form(values, {}, enquiry)
 
@@ -74,7 +77,7 @@ def save():
         new_token()
         return render_form(request.form, {"form": "error.expired_form"}, None, 400)
     # Validate and re-encode photos before opening the database: the write lock blocks others.
-    values, errors = validation.validate_enquiry(request.form, current_app.extensions["catalog"])
+    values, errors = validation.validate_enquiry(request.form, catalog.configured(get_db()))
     processed = []
     try:
         processed = images.process(request.files.getlist("images"))
@@ -173,21 +176,27 @@ def consent():
         return redirect(url_for("enquiry.done"), code=303)
     if not otp.is_verified(get_db(), enquiry):
         return redirect(url_for("enquiry.verify"), code=303)
-    lang, error_key = i18n.current_language(), None
+    lang, error_key, earlier = i18n.current_language(), None, None
     if request.method == "POST":
         # The language field records exactly which wording was on screen.
         shown = request.form.get("consent_language")
         shown = shown if shown in i18n.LANGUAGES else lang
         if request.form.get("consent_version") != enquiries.CONSENT_VERSION:
             error_key = "error.consent"
+        elif not settings().development and consent_rules.problem(
+                consent_text(shown), enquiries.CONSENT_VERSION, shown):
+            # Never record a consent with placeholder wording on a live site.
+            current_app.logger.error("Consent wording is not valid; submission refused")
+            error_key = "error.generic"
         else:
             try:
                 enquiries.submit(get_db(), enquiry, request.form.get("consent") == "yes",
-                                 consent_text(shown), shown)
+                                 consent_text(shown), shown,
+                                 allow_repeat=request.form.get("confirm_new") == "yes")
                 return redirect(url_for("enquiry.done"), code=303)
             except enquiries.SubmitError as error:
-                error_key = error.key
-    return render_template("consent.html", enquiry=enquiry, error_key=error_key,
+                error_key, earlier = error.key, error.reference
+    return render_template("consent.html", enquiry=enquiry, error_key=error_key, earlier=earlier,
                            consent_text=consent_text(lang),
                            consent_version=enquiries.CONSENT_VERSION), 422 if error_key else 200
 

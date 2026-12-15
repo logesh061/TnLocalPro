@@ -1,6 +1,7 @@
 """Host allowlist, CSRF protection, security headers and keyed hashing."""
 import hashlib
 import hmac
+import ipaddress
 import secrets
 
 from flask import abort, current_app, request, session
@@ -14,8 +15,22 @@ def keyed_hash(*parts) -> str:
     return hmac.new(key, "\x1f".join(map(str, parts)).encode(), hashlib.sha256).hexdigest()
 
 
+def client_address(raw: str | None) -> str:
+    """The address that rate limits count. An IPv6 customer controls a whole /64, so counting
+    single IPv6 addresses would let one person dodge every limit; use the /64 instead."""
+    try:
+        ip = ipaddress.ip_address(raw or "")
+    except ValueError:
+        return "unknown"
+    if ip.version == 6 and ip.ipv4_mapped:
+        return str(ip.ipv4_mapped)
+    if ip.version == 6:
+        return str(ipaddress.ip_network(f"{ip}/64", strict=False).network_address) + "/64"
+    return str(ip)
+
+
 def client_hash() -> str:
-    return keyed_hash("ip", request.remote_addr or "unknown")
+    return keyed_hash("ip", client_address(request.remote_addr))
 
 
 def csrf_token() -> str:

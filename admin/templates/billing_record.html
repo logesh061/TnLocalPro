@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% from "_billing.html" import pay_badge %}
+{% block title %}Billing {{ r.reference }}{% endblock %}
+{% block content %}
+<p><a class="link" href="{{ url_for('billing_records') }}">&larr; Billing records</a> &middot; <a class="link" href="{{ url_for('billing_provider', ident=r.provider_id) }}">{{ r.provider_name }}</a> &middot; <a class="link" href="{{ url_for('enquiry_detail', reference=r.enquiry_reference) }}">Enquiry {{ r.enquiry_reference }}</a></p>
+<h1 class="h1">{{ r.reference }} <span class="muted text-base">lead #{{ r.sequence_no }} for {{ r.provider_name }}</span></h1>
+<section class="card mt-3 p-5"><dl class="grid gap-3 sm:grid-cols-4">
+  <div><dt class="muted">Charge</dt><dd>{{ 'Free lead' if r.charge_type == 'Free' else r.amount_paise|rupees }}</dd></div>
+  <div><dt class="muted">Price at delivery</dt><dd>{{ r.price_paise|rupees }}</dd></div>
+  <div><dt class="muted">Status</dt><dd>{{ pay_badge(r.payment_status) }}</dd></div>
+  <div><dt class="muted">Billed (IST)</dt><dd>{{ r.billed_at|ist }}</dd></div>
+  {% if r.paid_on %}<div><dt class="muted">Paid on</dt><dd>{{ r.paid_on }}</dd></div>{% endif %}
+  {% if r.credited_at %}<div><dt class="muted">Credited (IST)</dt><dd>{{ r.credited_at|ist }}</dd></div>{% endif %}
+</dl></section>
+{% if payments %}<section class="card mt-4 overflow-x-auto p-5"><h2 class="h3">Payments</h2><table class="table"><thead><tr><th>Sent (IST)</th><th>Reference</th><th>Transaction</th><th>Amount</th><th>Status</th></tr></thead><tbody>
+{% for s in payments %}<tr><td>{{ s.submitted_at|ist }}</td><td class="font-mono">{{ s.reference }}</td><td class="font-mono">{{ s.utr }}</td><td>{{ s.amount_paise|rupees }}</td><td>{{ pay_badge(s.status) }}{% if s.reject_reason %}<div class="muted">{{ s.reject_reason }}</div>{% endif %}</td></tr>{% endfor %}</tbody></table>
+<p class="muted mt-2"><a class="link" href="{{ url_for('billing_payments', status='') }}">All payments</a></p></section>{% endif %}
+{% for d in dispute %}<section class="card mt-4 p-5"><h2 class="h3">Dispute {{ pay_badge(d.status) }}</h2><p>{{ d.reason }}: {{ d.details }}</p>{% if d.decision_note %}<p class="mt-1"><strong>Decision by {{ d.decided_by_name }}:</strong> {{ d.decision_note }}</p>{% endif %}
+  {% if d.status == 'Open' %}<p class="mt-2"><a class="link" href="{{ url_for('billing_disputes') }}">Decide it on the disputes page</a></p>{% endif %}</section>{% endfor %}
+{% for a in adjustment %}<section class="card mt-4 p-5"><h2 class="h3">Credit</h2><p>{{ a.amount_paise|rupees }} credited{% if a.free_lead_restored %} (a free lead was given back){% endif %}. {{ a.reason }}</p>
+  {% if a.refund_due_paise %}<p>{{ a.refund_due_paise|rupees }} had already been paid: {{ 'returned (' ~ a.refund_reference ~ ')' if a.refunded_at else 'still to be returned to the provider' }}.</p>{% endif %}</section>{% endfor %}
+<section class="card mt-4 p-5"><h2 class="h3">History</h2><ul class="mt-2 space-y-1">{% for e in events %}<li><span class="muted">{{ e.created_at|ist }}</span> {{ e.summary }}{% if e.admin_name %} <span class="muted">({{ e.admin_name }})</span>{% endif %}</li>{% endfor %}</ul></section>
+{% endblock %}

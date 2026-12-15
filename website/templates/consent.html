@@ -4,7 +4,8 @@
 <div class="wrap max-w-2xl py-8">
   <h1 class="text-2xl font-extrabold">{{ t('consent.title') }}</h1>
   <p class="notice-ok mt-4">{{ t('consent.verified') }}</p>
-  {% if error_key %}<p class="notice-error mt-4" role="alert">{{ t(error_key) }}</p>{% endif %}
+  {% if error_key == 'error.duplicate' %}<p class="notice-error mt-4" role="alert">{{ t('error.duplicate', reference=earlier) }}</p>
+  {% elif error_key %}<p class="notice-error mt-4" role="alert">{{ t(error_key) }}</p>{% endif %}
   <dl class="card mt-5 divide-y divide-slate-100 px-5">
     {% for label, value in [
         ('field.full_name', enquiry.full_name), ('field.mobile_number', enquiry.mobile_number),
@@ -25,6 +26,7 @@
     <input type="hidden" name="consent_version" value="{{ consent_version }}">
     <input type="hidden" name="consent_language" value="{{ lang }}">
     <label class="flex items-start gap-3"><input class="mt-1 h-5 w-5 shrink-0" type="checkbox" name="consent" value="yes" required><span>{{ consent_text }}</span></label>
+    {% if error_key == 'error.duplicate' %}<label class="mt-4 flex items-start gap-3"><input class="mt-1 h-5 w-5 shrink-0" type="checkbox" name="confirm_new" value="yes"><span>{{ t('consent.confirm_new') }}</span></label>{% endif %}
     <p class="hint mt-3">{{ t('consent.read') }}
       <a class="link" href="{{ url_for('pages.legal', page='privacy') }}" target="_blank" rel="noopener">{{ t('consent.privacy') }}</a> ·
       <a class="link" href="{{ url_for('pages.legal', page='terms') }}" target="_blank" rel="noopener">{{ t('consent.terms') }}</a></p>

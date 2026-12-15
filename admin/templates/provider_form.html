@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block title %}{{ p.name if p else 'Add provider' }}{% endblock %}
+{% macro value(name, fallback='') %}{{ values.get(name, '') if values is not none else (fallback if fallback is not none else '') }}{% endmacro %}
+{% block content %}
+<h1 class="h1">{{ ('Edit ' ~ p.name) if p else 'Add provider' }}</h1>
+<p class="muted mt-1">Enter only what the provider has actually told you. Onboarding status, verification and commercial terms are recorded separately on the provider's page.</p>
+{% if error %}<p class="notice-error mt-3" role="alert">{{ error }}</p>{% endif %}
+{% set chosen_services = values.getlist('services') if values is not none else ([('painting' if p.does_painting), ('plumbing' if p.does_plumbing)] if p else ['painting']) %}
+{% set chosen_types = values.getlist('painting_types') if values is not none else ([('interior' if p.does_interior), ('exterior' if p.does_exterior), ('new_house' if p.does_new_house), ('repainting' if p.does_repainting)] if p else []) %}
+{% set chosen_places = values.getlist('localities') if values is not none else (p.coverage|map(attribute='location.code')|list if p else []) %}
+<form method="post" action="{{ url_for('provider_detail', ident=p.id) if p else url_for('provider_new') }}" class="mt-4 space-y-4">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+  <section class="card space-y-4 p-5"><h2 class="h3">Business information</h2>
+    <div class="grid gap-4 sm:grid-cols-2">
+      <div><label class="label" for="name">Business name</label><input class="field" id="name" name="name" value="{{ value('name', p.name if p) }}" maxlength="120" required></div>
+      <div><label class="label" for="contact_person">Contact person</label><input class="field" id="contact_person" name="contact_person" value="{{ value('contact_person', p.contact_person if p) }}" maxlength="80"></div>
+      <div><label class="label" for="mobile_number">Mobile number</label><input class="field" id="mobile_number" name="mobile_number" value="{{ value('mobile_number', p.mobile_number if p) }}" maxlength="20" inputmode="tel" required></div>
+      <div><label class="label" for="alternate_number">Alternate number (optional)</label><input class="field" id="alternate_number" name="alternate_number" value="{{ value('alternate_number', p.alternate_number if p) }}" maxlength="20" inputmode="tel"></div>
+      <div class="sm:col-span-2"><label class="label" for="business_address">Business address</label><textarea class="field min-h-20" id="business_address" name="business_address" maxlength="300" required>{{ value('business_address', p.business_address if p) }}</textarea></div>
+      <div><label class="label" for="website">Website (optional)</label><input class="field" id="website" name="website" value="{{ value('website', p.website if p) }}" maxlength="300" inputmode="url"></div>
+      <div><label class="label" for="maps_url">Google Maps link (optional)</label><input class="field" id="maps_url" name="maps_url" value="{{ value('maps_url', p.maps_url if p) }}" maxlength="300" inputmode="url"></div>
+      <div><label class="label" for="district">District of the business</label><select class="field" id="district" name="district" required><option value="">Choose…</option>
+        {% set district = value('district', p.district if p) %}{% for d in catalog.districts %}<option {{ 'selected' if district == d }}>{{ d }}</option>{% endfor %}</select></div>
+      <div><label class="label" for="locality">Business locality</label><input class="field" id="locality" name="locality" list="localities" value="{{ value('locality', p.locality if p) }}" maxlength="120">
+        <datalist id="localities">{% for places in catalog.districts.values() %}{% for n in places %}<option value="{{ n.name }}">{% endfor %}{% endfor %}</datalist></div>
+      <div><label class="label" for="pincode">PIN code</label><input class="field" id="pincode" name="pincode" value="{{ value('pincode', p.pincode if p) }}" maxlength="6" inputmode="numeric"></div>
+    </div></section>
+
+  <section class="card space-y-4 p-5"><h2 class="h3">Services</h2>
+    <div class="grid gap-4 sm:grid-cols-2">
+      <fieldset><legend class="label">Categories</legend>{% for s in services %}<label class="check"><input type="checkbox" name="services" value="{{ s }}" {{ 'checked' if s in chosen_services }}> {{ word('service.' ~ s) }}</label>{% endfor %}</fieldset>
+      <fieldset><legend class="label">Painting work they do</legend>{% for key, column, label in painting_types %}<label class="check"><input type="checkbox" name="painting_types" value="{{ key }}" {{ 'checked' if key in chosen_types }}> {{ label }}</label>{% endfor %}</fieldset>
+    </div></section>
+
+  <section class="card space-y-4 p-5"><h2 class="h3">Service coverage</h2>
+    <p class="muted">Where they will work. This is not assumed to be the business address.</p>
+    <div class="space-y-2">{% for district_name, places in catalog.districts.items() %}
+      <details class="rounded-lg border border-slate-200 p-3" {{ 'open' if places|selectattr('code', 'in', chosen_places)|list }}><summary class="cursor-pointer font-medium">{{ district_name }}</summary>
+        <div class="mt-2 grid grid-cols-2 gap-1 sm:grid-cols-3 lg:grid-cols-4">{% for n in places %}<label class="check"><input type="checkbox" name="localities" value="{{ n.code }}" {{ 'checked' if n.code in chosen_places }}> {{ n.name }}{% if not n.active %} <span class="muted">(off)</span>{% endif %}</label>{% else %}<p class="muted">No places configured yet.</p>{% endfor %}</div></details>{% endfor %}</div>
+    <p class="muted">A missing place is added under <a class="link" href="{{ url_for('coverage_page') }}">Coverage</a>. "(off)" means customers cannot choose it right now.</p>
+    <div><label class="label" for="service_area_notes">Confirmed service area (what the provider said)</label><textarea class="field min-h-20" id="service_area_notes" name="service_area_notes" maxlength="1000">{{ value('service_area_notes', p.service_area_notes if p) }}</textarea></div>
+  </section>
+
+  <section class="card space-y-4 p-5"><h2 class="h3">Operations</h2>
+    <div class="grid gap-4 sm:grid-cols-2">
+      <div><label class="label" for="team_type">Painting team</label>{% set team = value('team_type', p.team_type if p) %}<select class="field" id="team_type" name="team_type"><option value="">Not recorded</option>{% for t in team_types %}<option {{ 'selected' if team == t }}>{{ t }}</option>{% endfor %}</select></div>
+      <div><label class="label" for="accepting_projects">Currently accepting new projects</label>{% set acc = value('accepting_projects', ('yes' if p.accepting_projects else 'no') if p and p.accepting_projects is not none else '') %}<select class="field" id="accepting_projects" name="accepting_projects"><option value="">Not asked yet</option><option value="yes" {{ 'selected' if acc == 'yes' }}>Yes</option><option value="no" {{ 'selected' if acc == 'no' }}>No</option></select></div>
+      <div><label class="label" for="min_project_value">Minimum project (₹, optional)</label><input class="field" id="min_project_value" name="min_project_value" inputmode="numeric" value="{{ value('min_project_value', p.min_project_value if p) }}" maxlength="10"></div>
+      <div><label class="label" for="max_project_value">Maximum project (₹, optional)</label><input class="field" id="max_project_value" name="max_project_value" inputmode="numeric" value="{{ value('max_project_value', p.max_project_value if p) }}" maxlength="10"></div>
+      <div class="sm:col-span-2"><label class="label" for="availability_notes">Availability notes</label><textarea class="field min-h-20" id="availability_notes" name="availability_notes" maxlength="1000">{{ value('availability_notes', p.availability_notes if p) }}</textarea></div>
+    </div></section>
+
+  <section class="card space-y-4 p-5"><h2 class="h3">Follow-up and internal notes</h2>
+    <div class="grid gap-4 sm:grid-cols-2">
+      <div><label class="label" for="contact_status">Last contact attempt</label>{% set contact = value('contact_status', p.contact_status if p) %}<select class="field" id="contact_status" name="contact_status">{% for s in contacts %}<option {{ 'selected' if contact == s }}>{{ s }}</option>{% endfor %}</select></div>
+      <div><label class="label" for="follow_up_on">Follow-up date</label><input class="field" type="date" id="follow_up_on" name="follow_up_on" value="{{ value('follow_up_on', p.follow_up_on.isoformat() if p and p.follow_up_on) }}"></div>
+      <div class="sm:col-span-2"><label class="label" for="notes">Internal notes</label><textarea class="field min-h-24" id="notes" name="notes" maxlength="2000">{{ value('notes', p.notes if p) }}</textarea></div>
+      {% if p %}
+      <div><label class="label" for="is_active">Active</label>{% set active = value('is_active', 'yes' if p.is_active else 'no') %}<select class="field" id="is_active" name="is_active"><option value="yes" {{ 'selected' if active == 'yes' }}>Active</option><option value="no" {{ 'selected' if active == 'no' }}>Inactive (receives no enquiries)</option></select></div>
+      <div><label class="label" for="active_reason">Reason (when making inactive)</label><input class="field" id="active_reason" name="active_reason" maxlength="500" value="{{ value('active_reason') }}"></div>
+      {% endif %}
+    </div></section>
+
+  <div class="flex gap-2"><button class="btn">{{ 'Save changes' if p else 'Add provider' }}</button><a class="btn-secondary" href="{{ url_for('provider_detail', ident=p.id) if p else url_for('provider_list') }}">Cancel</a></div>
+  {% if p %}<p class="muted">Changing the mobile number, business name or address, contact person or coverage withdraws any verification item that depended on it. This is recorded in the history.</p>{% endif %}
+</form>
+{% endblock %}

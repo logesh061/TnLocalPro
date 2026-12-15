@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% from "_billing.html" import tabs %}
+{% from "_parts.html" import csrf with context %}
+{% block title %}Billing settings{% endblock %}
+{% block content %}
+<h1 class="h1">Price and UPI settings</h1>
+{{ tabs('settings') }}
+<section class="card mt-4 p-5">
+  <p class="notice-warn mb-4">Billing started {{ cfg.billing_started_at[:16] if cfg.billing_started_at else '' }} UTC. Leads delivered before then are never charged (the first ones count towards the free leads). A provider is charged only after accepting the price and free-lead number in force: <strong>changing either value means every provider has to accept the new terms again</strong> before their next charge.</p>
+  {% if cfg.price_paise % 100 %}<p class="notice-warn mb-4">The price in force is {{ cfg.price_paise|rupees }}, which is not a whole number of rupees. Prices are now whole rupees only and nothing is rounded for you: enter the corrected whole-rupee price and the reason. Providers who accepted {{ cfg.price_paise|rupees }} must then accept the corrected price before they can claim paid leads. Records already billed are not changed.</p>{% endif %}
+  <form method="post" class="grid gap-4 sm:grid-cols-2">{{ csrf() }}
+    <div><label class="label" for="price">Price per paid lead (₹)</label><input class="field" id="price" name="price" inputmode="numeric" pattern="[0-9]*" required value="{{ cfg.price_paise // 100 if cfg.price_paise % 100 == 0 else '' }}"><p class="muted">Whole rupees only. Applies to leads delivered from now on. Leads already billed keep the price they were billed at.</p></div>
+    <div><label class="label" for="free_leads">Free leads for a provider's account</label><input class="field" id="free_leads" name="free_leads" inputmode="numeric" required maxlength="3" value="{{ cfg.free_leads }}"><p class="muted">Given to each provider when their billing starts. Providers already billing keep their own allowance (change it on the provider's billing page).</p></div>
+    <div><label class="label" for="upi_id">UPI ID providers pay to</label><input class="field font-mono" id="upi_id" name="upi_id" maxlength="120" value="{{ cfg.upi_id or '' }}" placeholder="name@bank"></div>
+    <div><label class="label" for="upi_payee">Name on the UPI account</label><input class="field" id="upi_payee" name="upi_payee" maxlength="80" value="{{ cfg.upi_payee or '' }}"></div>
+    <div class="sm:col-span-2"><label class="label" for="upi_note">Payment instructions shown to providers</label><input class="field" id="upi_note" name="upi_note" maxlength="300" value="{{ cfg.upi_note or '' }}"></div>
+    <div><label class="label" for="reminder_days">Show a payment reminder after (days)</label><input class="field" id="reminder_days" name="reminder_days" inputmode="numeric" required maxlength="3" value="{{ cfg.reminder_days }}"><p class="muted">Only a notice on the provider's page. Nothing is blocked automatically.</p></div>
+    <div class="sm:col-span-2"><label class="label" for="reason">Reason for a price change</label><input class="field" id="reason" name="reason" maxlength="200" placeholder="Only needed when the price changes"><p class="muted">Kept in the history below with the previous price, the new price, who changed it and when.</p></div>
+    <div class="sm:col-span-2"><button class="btn">Save</button></div>
+  </form>
+</section>
+<section class="card mt-4 p-5"><h2 class="h3">Recent changes</h2><ul class="mt-2 space-y-1">{% for e in events %}<li><span class="muted">{{ parse(e.created_at)|ist }}</span> {{ e.summary }} <span class="muted">({{ e.username }})</span></li>{% else %}<li class="muted">No changes yet.</li>{% endfor %}</ul></section>
+{% endblock %}

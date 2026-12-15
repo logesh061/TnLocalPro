@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% from "_billing.html" import pay_badge, tabs %}
+{% from "_parts.html" import csrf with context %}
+{% block title %}Billing disputes{% endblock %}
+{% block content %}
+<h1 class="h1">Billing disputes</h1>
+{{ tabs('disputes') }}
+<p class="muted mt-3">Approve only when the enquiry itself was not genuine (never submitted, bad contact details, duplicate, submitted by mistake). A customer who simply did not book the work is not a reason: a lead is an opportunity, not a booking. Approving credits the lead, keeps the original record and prevents it being billed again.</p>
+<p class="mt-2 text-sm">{% for s in statuses %}<a class="link {{ 'font-bold' if s == status }}" href="{{ url_for('billing_disputes', status=s) }}">{{ s }}</a> &middot; {% endfor %}<a class="link" href="{{ url_for('billing_disputes', status='all') }}">All</a></p>
+{% for d in rows %}
+<section class="card mt-3 p-5">
+  <div class="flex flex-wrap items-baseline justify-between gap-2"><h2 class="h3"><a class="link" href="{{ url_for('billing_provider', ident=d.provider_id) }}">{{ d.provider_name }}</a> &middot; <a class="link font-mono" href="{{ url_for('billing_record', reference=d.billing_reference) }}">{{ d.billing_reference }}</a></h2>{{ pay_badge(d.status) }}</div>
+  <p>{{ reasons[d.reason] }} &middot; {{ 'Free lead' if d.charge_type == 'Free' else d.amount_paise|rupees }} &middot; now {{ d.payment_status }} &middot; raised {{ d.raised_at|ist }} &middot; enquiry <a class="link font-mono" href="{{ url_for('enquiry_detail', reference=d.enquiry_reference) }}">{{ d.enquiry_reference }}</a></p>
+  <p class="mt-1 whitespace-pre-line">{{ d.details }}</p>
+  {% if d.status == 'Open' %}
+  <form method="post" action="{{ url_for('billing_dispute_decide', did=d.id) }}" class="mt-3 grid gap-3 sm:grid-cols-[1fr_auto_auto]">{{ csrf() }}
+    <div><label class="label" for="note{{ d.id }}">Your reason (the provider sees this)</label><input class="field" id="note{{ d.id }}" name="note" minlength="5" maxlength="500" required></div>
+    <button class="btn self-end" name="decision" value="approve">Approve and credit</button><button class="btn-secondary self-end" name="decision" value="reject">Reject</button></form>
+  {% else %}<p class="mt-2"><strong>{{ d.status }}</strong> {{ d.decided_at|ist }} by {{ d.decided_by_name }}: {{ d.decision_note }}</p>
+    {% if d.refund_due_paise %}
+      {% if d.refunded_at %}<p>Refund of {{ d.refund_due_paise|rupees }} returned by UPI ({{ d.refund_reference }}).</p>
+      {% else %}<form method="post" action="{{ url_for('billing_refund', aid=d.adjustment_id) }}" class="mt-2 flex flex-wrap items-end gap-3">{{ csrf() }}
+        <div><label class="label" for="ref{{ d.id }}">The provider had paid {{ d.refund_due_paise|rupees }}. After you return it by UPI, enter the transaction reference</label><input class="field font-mono" id="ref{{ d.id }}" name="reference" required maxlength="40"></div><button class="btn-secondary">Record refund</button></form>{% endif %}
+    {% endif %}
+  {% endif %}
+</section>
+{% else %}<p class="card mt-3 p-5 muted">Nothing here.</p>{% endfor %}
+{% if pages > 1 %}<p class="mt-3 text-sm">Page {{ page }} of {{ pages }}: {% if page > 1 %}<a class="link" href="{{ url_for('billing_disputes', status=status, page=page - 1) }}">previous</a>{% endif %} {% if page < pages %}<a class="link" href="{{ url_for('billing_disputes', status=status, page=page + 1) }}">next</a>{% endif %}</p>{% endif %}
+{% endblock %}

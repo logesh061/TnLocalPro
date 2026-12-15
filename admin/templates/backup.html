@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% from "_parts.html" import csrf with context %}
+{% block title %}Database Backup &amp; Restore{% endblock %}
+{% block content %}
+<h1 class="h1">Database Backup &amp; Restore</h1>
+<p class="muted mt-1">Move the complete data between computers as one ZIP: the enquiry database (enquiries, consent, providers, assignments, history, coverage), the dashboard database <span class="font-mono">tnscrap.db</span> (scraped businesses and leads) and the photos. It contains contact details: keep it private and delete it when done.</p>
+<div class="notice-warn mt-3" id="credentials"><strong>Not in the ZIP:</strong> admin password hashes, one-time-code (OTP) hashes, provider portal key hashes (issue new keys on the new computer), capture-session token hashes, login-attempt records and secret key files. <strong>This computer's admin accounts and passwords stay unchanged</strong> after an import. An admin who exists only in the ZIP gets no password until you set one.</div>
+<div class="mt-4 grid gap-4 lg:grid-cols-2">
+  <section class="card space-y-3 p-4"><h2 class="h3">Export</h2>
+    <form method="post" action="{{ url_for('backup_export') }}">{{ csrf() }}<button class="btn">Export Database ZIP</button></form>
+    {% set e = status.get('last_export') %}
+    {% if e %}<p class="text-sm">Last export: {% if e.ok %}<strong>{{ e.file }}</strong> at {{ e.at }} (schema {{ e.schema }}, {{ e.photos }} photos, {{ 'dashboard database included' if e.get('dashboard') else 'no dashboard database' }}, {{ (e.bytes / 1048576)|round(1) }} MB).{% else %}<span class="text-red-700">failed at {{ e.at }}: {{ e.error }}</span>{% endif %}</p>{% endif %}
+    <p class="muted">The download starts when the snapshot is ready. The live database is only read.</p></section>
+  <section class="card space-y-3 p-4"><h2 class="h3">Import</h2>
+    <div class="notice-warn">Importing <strong>replaces the whole database and all photos on this computer</strong>. Anything not in the ZIP is lost, except for the copy kept in the backups folder. Stop the website and dashboard first.</div>
+    {% if not preview %}
+    <form method="post" action="{{ url_for('backup_validate') }}" enctype="multipart/form-data" class="space-y-2">{{ csrf() }}
+      <label class="label" for="archive">Backup ZIP</label><input class="field" type="file" id="archive" name="archive" accept=".zip" required>
+      <button class="btn-secondary">Check archive</button></form>
+    {% else %}
+    <div class="notice-ok"><strong>The archive passed every check.</strong></div>
+    <dl class="grid grid-cols-2 gap-1 text-sm"><dt class="muted">Exported</dt><dd>{{ preview.created_at }}</dd>
+      <dt class="muted">Schema version</dt><dd>{{ preview.schema_version }}{% if preview.needs_upgrade %} (will be upgraded){% endif %}</dd>
+      {% for name, n in preview.records.items() %}<dt class="muted">{{ name.replace('_', ' ') }}</dt><dd>{{ n }}</dd>{% endfor %}
+      {% if preview.has_scraper %}{% for name, n in preview.scraper_records.items() %}<dt class="muted">dashboard {{ name.replace('_', ' ') }}</dt><dd>{{ n }}</dd>{% endfor %}{% endif %}
+      <dt class="muted">Dashboard database</dt><dd>{{ 'included: it will be replaced' if preview.has_scraper else 'not in this archive: yours is kept' }}</dd>
+      <dt class="muted">Photos</dt><dd>{{ preview.uploads.included }} included, {{ preview.uploads.missing }} missing at the source</dd></dl>
+    <form method="post" action="{{ url_for('backup_restore') }}" class="space-y-2">{{ csrf() }}<input type="hidden" name="token" value="{{ token }}">
+      <label class="check"><input type="checkbox" name="understand" value="yes"> I understand this computer's database and photos will be replaced by this archive.</label>
+      <label class="label" for="phrase">Type {{ phrase }}</label><input class="field" id="phrase" name="phrase" autocomplete="off">
+      <button class="btn">Restore now</button></form>
+    {% endif %}
+    {% set r = status.get('last_restore') %}
+    {% if r %}<p class="text-sm">Last restore: {% if r.ok %}succeeded at {{ r.at }}. Previous data kept in <span class="font-mono">backups/{{ r.backup }}</span>.{% else %}<span class="text-red-700">failed at {{ r.at }} and was rolled back: {{ r.error }}</span>{% endif %}</p>{% endif %}
+  </section>
+</div>
+{% endblock %}

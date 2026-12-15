@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% from "_billing.html" import pay_badge, tabs %}
+{% block title %}Billing{% endblock %}
+{% block content %}
+<h1 class="h1">Billing</h1>
+<p class="muted">Pay per lead: a provider's first {{ o.settings.free_leads }} delivered leads are free, then {{ o.settings.price_paise|rupees }} each. A lead is billed only after the customer agreed to share their details and they were delivered. Payments are collected by UPI and counted only after you verify them.</p>
+{{ tabs('overview') }}
+{% if not o.settings.upi_id %}<p class="notice-warn mt-3">No UPI ID is set, so providers are not told where to pay. <a class="link" href="{{ url_for('billing_settings_page') }}">Set it</a>.</p>{% endif %}
+<div class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+  <a class="card stat" href="{{ url_for('billing_payments') }}"><span class="muted">Payments to verify</span><strong>{{ o.waiting.n }}</strong><span class="muted">{{ o.waiting.paise|rupees }}</span></a>
+  <a class="card stat" href="{{ url_for('billing_disputes') }}"><span class="muted">Open disputes</span><strong>{{ o.disputes }}</strong></a>
+  <div class="card stat"><span class="muted">Claiming restricted</span><strong>{{ o.restricted }}</strong></div>
+  <div class="card stat"><span class="muted">Refunds still to return</span><strong>{{ o.revenue.refunds_owed|rupees }}</strong></div>
+</div>
+
+{% if o.flags %}<section class="card mt-4 overflow-x-auto border-amber-400 p-5"><h2 class="h3">Charges to review ({{ o.flags|length }})</h2>
+  <p class="muted">These existing charges conflict with the billing start rules. They have not been changed, credited or removed; review each one and decide (a dispute credit is the way to reverse a charge).</p>
+  <table class="table"><thead><tr><th>Record</th>{% if True %}<th>Provider</th>{% endif %}<th>Amount</th><th>Status</th><th>Why flagged</th></tr></thead><tbody>{% for f in o.flags %}<tr><td><a class="link font-mono" href="{{ url_for('billing_record', reference=f.reference) }}">{{ f.reference }}</a></td>{% if True %}<td>{{ f.provider_name }}</td>{% endif %}<td>{{ f.amount_paise|rupees }}</td><td>{{ f.payment_status }}</td><td>{{ f.why }}</td></tr>{% endfor %}</tbody></table></section>{% endif %}
+<section class="card mt-4 p-5"><h2 class="h3">Revenue (verified payments only)</h2>
+  <form method="get" class="flex flex-wrap items-end gap-3"><div><label class="label" for="from">Paid from</label><input class="field" id="from" name="from" type="date" value="{{ start }}"></div>
+    <div><label class="label" for="to">to</label><input class="field" id="to" name="to" type="date" value="{{ end }}"></div><button class="btn-secondary">Apply</button></form>
+  <dl class="mt-3 grid gap-3 sm:grid-cols-3">
+    <div><dt class="muted">Verified payments ({{ o.revenue.verified_count }})</dt><dd class="text-xl font-bold">{{ o.revenue.verified|rupees }}</dd></div>
+    <div><dt class="muted">Refunds returned</dt><dd class="text-xl font-bold">{{ o.revenue.refunded|rupees }}</dd></div>
+    <div><dt class="muted">Net revenue</dt><dd class="text-xl font-bold">{{ o.revenue.net|rupees }}</dd></div>
+  </dl>
+  <p class="muted mt-3">Not revenue yet, all time: billed and not credited {{ o.revenue.billed|rupees }} &middot; outstanding {{ o.revenue.outstanding|rupees }} (unpaid {{ o.revenue.unpaid|rupees }}, waiting for verification {{ o.revenue.pending|rupees }}) &middot; credited {{ o.revenue.credited|rupees }} &middot; {{ o.revenue.free_leads }} free and {{ o.revenue.charged_leads }} charged leads delivered.</p>
+</section>
+
+<section class="card mt-4 overflow-x-auto p-5"><h2 class="h3">Providers</h2>
+  <form method="get" class="mb-2 flex gap-2"><input class="field max-w-xs" name="q" value="{{ q }}" placeholder="Provider name" aria-label="Provider name"><button class="btn-secondary">Search</button></form>
+  <table class="table"><thead><tr><th>Provider</th><th>Valid leads</th><th>Free used</th><th>Free left</th><th>Billable</th><th>Billed</th><th>Paid</th><th>Outstanding</th><th>Waiting</th><th>Terms</th><th></th></tr></thead><tbody>
+  {% for p in providers %}<tr><td><a class="link" href="{{ url_for('billing_provider', ident=p.id) }}">{{ p.name }}</a>{% if p.restricted %} <span class="badge badge-bad">claiming restricted</span>{% endif %}</td>
+    <td>{{ p.valid_leads + p.uncharged }}{% if p.uncharged %} <span class="muted">({{ p.uncharged }} not charged)</span>{% endif %}</td><td>{{ p.free_used }} of {{ p.allowance }}</td><td>{{ [p.allowance - p.free_used, 0]|max }}</td><td>{{ p.billable }}</td><td>{{ p.billed|rupees }}</td><td>{{ p.paid|rupees }}</td>
+    <td>{{ (p.unpaid + p.pending)|rupees }}</td><td>{{ p.pending|rupees }}</td><td>{% if p.terms_ok %}<span class="badge badge-good">accepted</span>{% else %}<span class="badge badge-off">not accepted</span>{% endif %}</td><td><a class="link" href="{{ url_for('billing_records', provider=p.id) }}">records</a></td></tr>
+  {% else %}<tr><td colspan="11" class="muted">No provider has been billed yet.</td></tr>{% endfor %}</tbody></table>
+</section>
+{% endblock %}
